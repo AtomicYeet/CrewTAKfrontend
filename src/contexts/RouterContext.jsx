@@ -8,8 +8,11 @@ import {
 import App from '@/App'
 import AWS from '@/crewtak/AWS'
 import CompletionLog from '@/crewtak/CompletionLog'
+import Contacts from '@/crewtak/Contacts'
 import FireExtinguishers from '@/crewtak/FireExtinguishers'
 import LiveMap from '@/crewtak/LiveMap'
+import PassOnLog from '@/crewtak/PassOnLog'
+import Resources from '@/crewtak/Resources'
 import Schedule from '@/crewtak/Schedule'
 import ShiftInfo from '@/crewtak/ShiftInfo'
 import Training from '@/crewtak/Training'
@@ -346,6 +349,18 @@ const Router = createBrowserRouter([
       {
         path: '/extinguishers',
         element: <FireExtinguishers />,
+      },
+      {
+        path: '/pass-on',
+        element: <PassOnLog />,
+      },
+      {
+        path: '/resources',
+        element: <Resources />,
+      },
+      {
+        path: '/resources/contacts',
+        element: <Contacts />,
       },
       {
         path: '/chores/*',
