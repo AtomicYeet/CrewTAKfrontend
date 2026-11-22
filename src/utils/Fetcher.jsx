@@ -948,6 +948,9 @@ const CreateChildUser = (
   crewShift = '',
   role = 'member',
   email = '',
+  crewRank = '',
+  qualifications = [],
+  hireDate = '',
 ) => {
   return Fetch(`/users/subaccounts`, {
     method: 'POST',
@@ -959,6 +962,9 @@ const CreateChildUser = (
       crewShift,
       role,
       email,
+      crewRank,
+      qualifications,
+      hireDate,
     }),
   })
 }
@@ -989,6 +995,32 @@ const UpdateCrewEmail = (userId, email) => {
     method: 'PUT',
     headers: HEADERS(),
     body: JSON.stringify({ userId, email }),
+  })
+}
+
+// CrewTAK: rank ('' clears), qualifications (list of codes) and hire date
+// (YYYY-MM-DD, '' clears) for a crew login. Codes are in src/crewtak/crewRank.js.
+const UpdateCrewRank = (userId, crewRank) => {
+  return Fetch(`/users/subaccounts/rank`, {
+    method: 'PUT',
+    headers: HEADERS(),
+    body: JSON.stringify({ userId, crewRank }),
+  })
+}
+
+const UpdateCrewQualifications = (userId, qualifications) => {
+  return Fetch(`/users/subaccounts/qualifications`, {
+    method: 'PUT',
+    headers: HEADERS(),
+    body: JSON.stringify({ userId, qualifications }),
+  })
+}
+
+const UpdateHireDate = (userId, hireDate) => {
+  return Fetch(`/users/subaccounts/hire-date`, {
+    method: 'PUT',
+    headers: HEADERS(),
+    body: JSON.stringify({ userId, hireDate }),
   })
 }
 
@@ -1238,8 +1270,11 @@ export {
   UpdateChildPassword,
   UpdateChoreAssignee,
   UpdateCrewEmail,
+  UpdateCrewQualifications,
+  UpdateCrewRank,
   UpdateCrewRole,
   UpdateCrewShift,
+  UpdateHireDate,
   UpdateChoreHistory,
   UpdateChorePriority,
   UpdateDueDate,

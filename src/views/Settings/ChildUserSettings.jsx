@@ -24,6 +24,8 @@ import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 
 import CrewEmailField from '../../crewtak/CrewEmailField'
+import { CREW_RANKS } from '../../crewtak/crewRank'
+import { CrewQualsField, HireDateField } from '../../crewtak/CrewRankFields'
 import { CREW_ROLES, crewRoleLabel } from '../../crewtak/crewRoles'
 import { CREW_SHIFTS, CrewShiftTag } from '../../crewtak/crewShift'
 import { useCrewAdmin } from '../../crewtak/useCrewAdmin'
@@ -37,8 +39,11 @@ import {
   DeleteChildUser,
   UpdateChildPassword,
   UpdateCrewEmail,
+  UpdateCrewQualifications,
+  UpdateCrewRank,
   UpdateCrewRole,
   UpdateCrewShift,
+  UpdateHireDate,
 } from '../../utils/Fetcher'
 import { isPlusAccount } from '../../utils/Helpers'
 import ConfirmationModal from '../Modals/Inputs/ConfirmationModal'
@@ -82,6 +87,7 @@ const ChildUserSettings = () => {
   const refreshChildren = async () => {
     await queryClient.invalidateQueries({ queryKey: ['childUsers'] })
     await queryClient.invalidateQueries({ queryKey: ['circleMembers'] })
+    await queryClient.invalidateQueries({ queryKey: ['allCircleMembers'] })
     await refetch()
   }
 
@@ -133,6 +139,56 @@ const ChildUserSettings = () => {
     }
   }
 
+  // CrewTAK: rank, qualifications and hire date. Each saves straight away
+  // and patches the cached list so the row updates without a flicker.
+  const saveCrewField = async (child, request, patch, failMessage) => {
+    try {
+      const response = await request()
+      if (!response.ok) {
+        const error = await response.json().catch(() => ({}))
+        throw new Error(error.error || failMessage)
+      }
+      queryClient.setQueryData(['childUsers'], old =>
+        (old || []).map(c => (c.id === child.id ? { ...c, ...patch } : c)),
+      )
+      await refreshChildren()
+      return true
+    } catch (error) {
+      showNotification({ type: 'error', message: error.message })
+      return false
+    }
+  }
+
+  const [savingRankId, setSavingRankId] = useState(null)
+  const handleRankChange = async (child, value) => {
+    const next = value || ''
+    if (next === (child.crewRank || '')) return
+    setSavingRankId(child.id)
+    await saveCrewField(
+      child,
+      () => UpdateCrewRank(child.id, next),
+      { crewRank: next },
+      'Could not save rank',
+    )
+    setSavingRankId(null)
+  }
+
+  const handleQualsChange = (child, qualifications) =>
+    saveCrewField(
+      child,
+      () => UpdateCrewQualifications(child.id, qualifications),
+      { qualifications },
+      'Could not save qualifications',
+    )
+
+  const handleHireDateSave = (child, hireDate) =>
+    saveCrewField(
+      child,
+      () => UpdateHireDate(child.id, hireDate),
+      { hireDate },
+      'Could not save hire date',
+    )
+
   // CrewTAK: optional email per crew login ('' clears it). Returns true when
   // saved so the field can drop its unsaved state.
   const handleEmailSave = async (child, email) => {
@@ -168,6 +224,9 @@ const ChildUserSettings = () => {
         childData.crewShift,
         childData.role,
         childData.email,
+        childData.crewRank,
+        childData.qualifications,
+        childData.hireDate,
       )
       if (!response.ok) {
         const error = await response.json()
@@ -499,6 +558,61 @@ const ChildUserSettings = () => {
                               </Option>
                             ))}
                           </Select>
+                          <Select
+                            size='sm'
+                            aria-label={`Rank: ${name}`}
+                            placeholder='Rank'
+                            value={child.crewRank || null}
+                            disabled={savingRankId === child.id}
+                            onChange={(_e, value) =>
+                              handleRankChange(child, value)
+                            }
+                            data-testid='crew-rank'
+                            sx={{ minWidth: 150 }}
+                          >
+                            <Option value=''>Not set</Option>
+                            {CREW_RANKS.map(r => (
+                              <Option key={r.value} value={r.value}>
+                                {r.label}
+                              </Option>
+                            ))}
+                          </Select>
+                        </Box>
+                        <Box
+                          sx={{
+                            alignItems: 'center',
+                            display: 'flex',
+                            flexWrap: 'wrap',
+                            gap: 1,
+                            mt: 1,
+                          }}
+                        >
+                          <Typography
+                            level='body-xs'
+                            textColor='text.secondary'
+                            sx={{ minWidth: 64 }}
+                          >
+                            Hire date
+                          </Typography>
+                          <HireDateField
+                            value={child.hireDate || ''}
+                            name={name}
+                            onSave={date => handleHireDateSave(child, date)}
+                          />
+                        </Box>
+                        <Box sx={{ mt: 1 }}>
+                          <Typography
+                            level='body-xs'
+                            textColor='text.secondary'
+                            sx={{ mb: 0.5 }}
+                          >
+                            Qualifications
+                          </Typography>
+                          <CrewQualsField
+                            value={child.qualifications}
+                            name={name}
+                            onChange={quals => handleQualsChange(child, quals)}
+                          />
                         </Box>
                       </Box>
                       <Box

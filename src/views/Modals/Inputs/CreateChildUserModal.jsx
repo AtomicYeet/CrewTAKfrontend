@@ -16,6 +16,8 @@ import {
   isValidCrewEmail,
   normalizeCrewEmail,
 } from '../../../crewtak/crewEmail'
+import { CREW_RANKS, parseHireDate } from '../../../crewtak/crewRank'
+import { CrewQualsField, HireDateField } from '../../../crewtak/CrewRankFields'
 import { CREW_ROLES, DEFAULT_CREW_ROLE } from '../../../crewtak/crewRoles'
 import { CREW_SHIFTS } from '../../../crewtak/crewShift'
 import { useResponsiveModal } from '../../../hooks/useResponsiveModal'
@@ -31,6 +33,9 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
   const [confirmPassword, setConfirmPassword] = useState('')
   const [crewShift, setCrewShift] = useState('')
   const [role, setRole] = useState(DEFAULT_CREW_ROLE)
+  const [crewRank, setCrewRank] = useState('')
+  const [qualifications, setQualifications] = useState([])
+  const [hireDate, setHireDate] = useState('')
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -74,8 +79,21 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
       newErrors.email = "That doesn't look like a valid email address"
     }
 
+    if (hireDate && !parseHireDate(hireDate)) {
+      newErrors.hireDate = 'Pick a real date'
+    }
+
     setErrors(newErrors)
-  }, [childName, displayName, email, password, confirmPassword, touched, t])
+  }, [
+    childName,
+    displayName,
+    email,
+    hireDate,
+    password,
+    confirmPassword,
+    touched,
+    t,
+  ])
 
   const handleSubmit = async () => {
     setTouched({
@@ -99,6 +117,9 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
         crewShift,
         role,
         email: normalizeCrewEmail(email),
+        crewRank,
+        qualifications,
+        hireDate,
       })
       handleClose()
     } catch (error) {
@@ -116,6 +137,9 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
     setConfirmPassword('')
     setCrewShift('')
     setRole(DEFAULT_CREW_ROLE)
+    setCrewRank('')
+    setQualifications([])
+    setHireDate('')
     setErrors({})
     setTouched({})
     setIsSubmitting(false)
@@ -263,6 +287,53 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
           </Select>
         </FormControl>
       </Box>
+
+      {/* CrewTAK: rank and hire date side by side (stacked on phones). */}
+      <Box
+        sx={{
+          display: 'grid',
+          gap: 2,
+          gridTemplateColumns: { xs: '1fr', sm: '1fr 1fr' },
+          mb: 2,
+        }}
+      >
+        <FormControl>
+          <Typography level='body2' mb={1}>
+            Rank
+          </Typography>
+          <Select
+            aria-label='Rank'
+            placeholder='Not set'
+            value={crewRank || null}
+            onChange={(_e, value) => setCrewRank(value || '')}
+          >
+            <Option value=''>Not set</Option>
+            {CREW_RANKS.map(r => (
+              <Option key={r.value} value={r.value}>
+                {r.label}
+              </Option>
+            ))}
+          </Select>
+        </FormControl>
+
+        <FormControl error={!!errors.hireDate}>
+          <Typography level='body2' mb={1}>
+            Hire date
+          </Typography>
+          <HireDateField value={hireDate} onChange={setHireDate} />
+          <FormHelperText>
+            {errors.hireDate || 'Sets seniority. Optional.'}
+          </FormHelperText>
+        </FormControl>
+      </Box>
+
+      <FormControl sx={{ mb: 2 }}>
+        <Typography level='body2' mb={1}>
+          Qualifications
+        </Typography>
+        <CrewQualsField value={qualifications} onChange={setQualifications} />
+        <FormHelperText>Seats this person can fill. Pick any.</FormHelperText>
+      </FormControl>
 
       <FormControl error={!!errors.password} sx={{ mb: 2 }}>
         <Typography level='body2' mb={1}>
