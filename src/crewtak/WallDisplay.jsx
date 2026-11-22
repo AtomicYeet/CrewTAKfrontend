@@ -35,6 +35,7 @@ import {
   useAwsEvents,
 } from './aws'
 import { ACCENT, BRAND_BLUE } from './brand'
+import MoonPhase from './MoonPhase'
 import { useShiftPicker } from './ShiftPicker'
 import {
   COMPANIES,
@@ -1364,40 +1365,53 @@ const WallDisplay = () => {
           </Typography>
         </Box>
 
-        <Box sx={{ gridArea: 'shift', justifySelf: 'end', textAlign: 'right' }}>
-          {shift && (
-            <>
-              <Chip
-                variant='solid'
-                sx={{
-                  bgcolor: shiftColor,
-                  color: '#05080f',
-                  fontSize: 'clamp(1.1rem, 1.9vw, 2.1rem)',
-                  fontWeight: 800,
-                  letterSpacing: '0.04em',
-                  px: 2,
-                  py: 0.75,
-                }}
-              >
-                {shift} SHIFT · DAY {shiftDay}
-              </Chip>
-              {bounds && (
-                <Typography
+        {/* Moon phase, then the shift chip + time to shift change. */}
+        <Box
+          sx={{
+            alignItems: 'center',
+            display: 'flex',
+            gap: 'clamp(16px, 2.4vw, 48px)',
+            gridArea: 'shift',
+            justifySelf: 'end',
+            textAlign: 'right',
+          }}
+        >
+          <MoonPhase now={now} />
+          <Box>
+            {shift && (
+              <>
+                <Chip
+                  variant='solid'
                   sx={{
-                    color: MUTED,
-                    fontSize: 'clamp(0.85rem, 1.15vw, 1.25rem)',
-                    fontWeight: 600,
-                    lineHeight: 1.3,
-                    mt: 0.75,
+                    bgcolor: shiftColor,
+                    color: '#05080f',
+                    fontSize: 'clamp(1.1rem, 1.9vw, 2.1rem)',
+                    fontWeight: 800,
+                    letterSpacing: '0.04em',
+                    px: 2,
+                    py: 0.75,
                   }}
                 >
-                  {untilChange(bounds.end, now)}
-                  <br />
-                  until shift change
-                </Typography>
-              )}
-            </>
-          )}
+                  {shift} SHIFT · DAY {shiftDay}
+                </Chip>
+                {bounds && (
+                  <Typography
+                    sx={{
+                      color: MUTED,
+                      fontSize: 'clamp(0.85rem, 1.15vw, 1.25rem)',
+                      fontWeight: 600,
+                      lineHeight: 1.3,
+                      mt: 0.75,
+                    }}
+                  >
+                    {untilChange(bounds.end, now)}
+                    <br />
+                    until shift change
+                  </Typography>
+                )}
+              </>
+            )}
+          </Box>
         </Box>
 
         <MetarStrip />
