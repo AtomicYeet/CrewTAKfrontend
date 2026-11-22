@@ -7,6 +7,7 @@ export const ModuleHeader = ({ title, wip = true, actions, sx }) => (
     direction='row'
     alignItems='center'
     spacing={1.5}
+    useFlexGap
     sx={{ flexWrap: 'wrap', mb: 3, rowGap: 1, ...sx }}
   >
     <Typography level='h2'>{title}</Typography>
