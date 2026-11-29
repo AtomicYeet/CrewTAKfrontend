@@ -9,6 +9,7 @@ import App from '@/App'
 import AWS from '@/crewtak/AWS'
 import CompletionLog from '@/crewtak/CompletionLog'
 import Contacts from '@/crewtak/Contacts'
+import Documents from '@/crewtak/Documents'
 import FireExtinguishers from '@/crewtak/FireExtinguishers'
 import LiveMap from '@/crewtak/LiveMap'
 import PassOnLog from '@/crewtak/PassOnLog'
@@ -361,6 +362,14 @@ const Router = createBrowserRouter([
       {
         path: '/resources/contacts',
         element: <Contacts />,
+      },
+      {
+        path: '/resources/policies',
+        element: <Documents key='policies' category='policies' />,
+      },
+      {
+        path: '/resources/union',
+        element: <Documents key='union' category='union' />,
       },
       {
         path: '/chores/*',
