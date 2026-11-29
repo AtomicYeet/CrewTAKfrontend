@@ -26,6 +26,7 @@ import {
   serviceLength,
 } from './crewRank'
 import { CrewShiftTag } from './crewShift'
+import ForceList from './ForceList'
 import { useCrewAdmin } from './useCrewAdmin'
 
 // Schedule module (/schedule): work in progress.
@@ -33,8 +34,9 @@ import { useCrewAdmin } from './useCrewAdmin'
 // and from the live shift data (Shift Info, AWS, phone hand-offs). It gets its
 // own data as it's built out; plans are in the project's schedule-module doc.
 //
-// First piece: the read-only seniority list, built from the hire dates set on
-// Settings → Crew Users (earliest hire first).
+// So far: the force list and OT log (ForceList.jsx; running on test data until
+// the real 2026 hours are loaded) and the read-only seniority list, built from
+// the hire dates set on Settings → Crew Users (earliest hire first).
 
 const memberName = m => m.displayName || m.username
 
@@ -122,10 +124,12 @@ const Schedule = () => {
       >
         <CalendarMonthOutlined sx={{ color: 'text.tertiary', fontSize: 32 }} />
         <Typography level='body-sm' textColor='text.secondary'>
-          The calendar, time off, overtime and the force list are coming. For
-          now this page has the seniority list.
+          The calendar, time off and OT postings are coming. For now this page
+          has the force list (with its OT log) and the seniority list.
         </Typography>
       </Sheet>
+
+      <ForceList />
 
       <Stack direction='row' alignItems='center' spacing={1} sx={{ mb: 1.25 }}>
         <MilitaryTechOutlined color='primary' />
