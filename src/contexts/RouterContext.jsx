@@ -16,6 +16,7 @@ import PassOnLog from '@/crewtak/PassOnLog'
 import Resources from '@/crewtak/Resources'
 import Schedule from '@/crewtak/Schedule'
 import ShiftInfo from '@/crewtak/ShiftInfo'
+import ShoppingList from '@/crewtak/ShoppingList'
 import Training from '@/crewtak/Training'
 import WallDisplay from '@/crewtak/WallDisplay'
 import ChoreEdit from '@/views/ChoreEdit/ChoreEdit'
@@ -370,6 +371,10 @@ const Router = createBrowserRouter([
       {
         path: '/resources/union',
         element: <Documents key='union' category='union' />,
+      },
+      {
+        path: '/shopping',
+        element: <ShoppingList />,
       },
       {
         path: '/chores/*',

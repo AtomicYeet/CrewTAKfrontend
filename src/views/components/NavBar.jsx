@@ -21,6 +21,7 @@ import {
   SearchRounded,
   SchoolOutlined,
   SettingsOutlined,
+  ShoppingCartOutlined,
   SpaceDashboard,
   Toll,
   TvOutlined,
@@ -73,6 +74,7 @@ const NAVBAR_TITLE_KEYS = {
   '/pass-on': 'Pass-On Log',
   '/resources': 'Resources',
   '/resources/contacts': 'Contacts',
+  '/shopping': 'Shopping List',
   '/activities': 'navigation.activities',
   '/archived': 'navigation.archived',
   '/tasks': 'navigation.allTasks',
@@ -247,6 +249,11 @@ const NavBar = () => {
       to: '/resources',
       label: 'Resources',
       icon: <LibraryBooksOutlined />,
+    },
+    {
+      to: '/shopping',
+      label: 'Shopping List',
+      icon: <ShoppingCartOutlined />,
     },
     {
       to: '/settings',
