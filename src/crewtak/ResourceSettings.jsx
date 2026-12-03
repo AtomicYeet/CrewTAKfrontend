@@ -36,15 +36,19 @@ import { ModuleHeader } from './ModulePlaceholder'
 import {
   ACCESS_LEVELS,
   accessSummary,
+  addableKinds,
   BLOCK_ICONS,
   blockError,
+  blockKindSummary,
   blockPath,
   fixManage,
+  KIND_DEFAULTS,
   manageAllowed,
   MAX_BLOCK_BLURB,
   MAX_BLOCK_TITLE,
   moveKey,
   NEW_BLOCK,
+  usesFileTypes,
 } from './resourceBlocks'
 import {
   BLOCKS_QUERY_KEY,
@@ -55,14 +59,14 @@ import {
 } from './resourceBlocksApi'
 
 // Resources → Module Settings (/resources/settings), opened from the gear on
-// the Resources page. Admins and managers add document blocks, rename them,
-// change their icon, reorder, hide, delete (added blocks only, once empty)
-// and set per block who can view it and who can change what's in it, plus
-// which file types a document block takes.
+// the Resources page. Admins and managers add blocks of a type (Documents,
+// Passwords & PINs, or the one Phone book), rename them, change their icon,
+// reorder, hide, delete (any block, once it's empty) and set per block who
+// can view it and who can change what's in it, plus which file types a
+// document block takes.
 
 const blockShape = PropTypes.shape({
   blurb: PropTypes.string,
-  builtin: PropTypes.bool,
   canView: PropTypes.bool,
   fileTypes: PropTypes.arrayOf(PropTypes.string),
   hidden: PropTypes.bool,
@@ -106,10 +110,12 @@ AccessField.propTypes = {
   widest: PropTypes.string,
 }
 
-// Add form (block is null) or the settings for one block.
-const BlockForm = ({ block, onCancel, onSaved }) => {
+// Add form (block is null; `kinds` are the types that can be added) or the
+// settings for one block.
+const BlockForm = ({ block, kinds, onCancel, onSaved }) => {
   const queryClient = useQueryClient()
-  const kind = block?.kind || 'documents'
+  const [newKind, setNewKind] = useState('documents')
+  const kind = block?.kind || newKind
   const [fields, setFields] = useState(() =>
     block
       ? {
@@ -192,7 +198,39 @@ const BlockForm = ({ block, onCancel, onSaved }) => {
         p: 2,
       }}
     >
-      {!block && <Typography level='title-md'>New document block</Typography>}
+      {!block && (
+        <>
+          <Typography level='title-md'>New block</Typography>
+          <FormControl>
+            <FormLabel>Type</FormLabel>
+            <RadioGroup
+              orientation='horizontal'
+              data-testid='block-kind'
+              value={newKind}
+              onChange={e => {
+                const k = e.target.value
+                setNewKind(k)
+                // Starting icon and access for that type.
+                set(KIND_DEFAULTS[k])
+              }}
+              sx={{ columnGap: 2.5, flexWrap: 'wrap', rowGap: 1 }}
+            >
+              {(kinds || []).map(k => (
+                <Radio
+                  key={k.value}
+                  value={k.value}
+                  label={k.label}
+                  slotProps={{ input: { 'data-testid': `block-kind-${k.value}` } }}
+                  sx={{ m: 0 }}
+                />
+              ))}
+            </RadioGroup>
+            <Typography level='body-xs' sx={{ color: 'text.tertiary', mt: 0.5 }}>
+              {(kinds || []).find(k => k.value === newKind)?.hint}
+            </Typography>
+          </FormControl>
+        </>
+      )}
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
         <FormControl sx={{ flex: { sm: '2 1 0', xs: '1 1 100%' }, minWidth: 0 }}>
           <FormLabel>Name</FormLabel>
@@ -248,14 +286,14 @@ const BlockForm = ({ block, onCancel, onSaved }) => {
         }
       />
       <AccessField
-        label={kind === 'contacts' ? 'Who can add, edit and delete' : 'Who can upload, edit and delete'}
+        label={usesFileTypes(kind) ? 'Who can upload, edit and delete' : 'Who can add, edit and delete'}
         testId='block-manage-access'
         value={fields.manageAccess}
         widest={fields.viewAccess}
         onChange={manageAccess => set({ manageAccess })}
       />
 
-      {kind !== 'contacts' && (
+      {usesFileTypes(kind) && (
         <FormControl>
           <FormLabel>File types it takes</FormLabel>
           <Box
@@ -300,16 +338,9 @@ const BlockForm = ({ block, onCancel, onSaved }) => {
           {error}
         </Typography>
       )}
-      {block?.builtin && (
-        <Typography level='body-xs' sx={{ color: 'text.tertiary' }}>
-          {block.title} is one of the starting blocks: it can be hidden but not
-          deleted.
-        </Typography>
-      )}
 
       <Box sx={{ alignItems: 'center', display: 'flex', gap: 1 }}>
         {block &&
-          !block.builtin &&
           (confirmDelete ? (
             <Button
               color='danger'
@@ -344,9 +375,12 @@ const BlockForm = ({ block, onCancel, onSaved }) => {
 
 BlockForm.propTypes = {
   block: blockShape,
+  kinds: PropTypes.arrayOf(PropTypes.shape({ label: PropTypes.string, value: PropTypes.string })),
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
 }
+
+const kindLabelFor = block => blockKindSummary(block, fileTypesHint)
 
 const BlockRow = ({ block, first, last, onEdit, onMove }) => (
   <Box
@@ -379,9 +413,7 @@ const BlockRow = ({ block, first, last, onEdit, onMove }) => (
         )}
       </Box>
       <Typography level='body-xs' sx={{ color: 'text.tertiary' }}>
-        {accessSummary(block)}
-        {block.kind !== 'contacts' && block.fileTypes?.length > 0 &&
-          ` · ${fileTypesHint(block.fileTypes)}`}
+        {kindLabelFor(block)} · {accessSummary(block)}
       </Typography>
     </Box>
     <IconButton
@@ -504,7 +536,11 @@ const ResourceSettings = () => {
         who can see and change each one.
       </Typography>
       {adding && (
-        <BlockForm onCancel={() => setAdding(false)} onSaved={() => setAdding(false)} />
+        <BlockForm
+          kinds={addableKinds(blocks)}
+          onCancel={() => setAdding(false)}
+          onSaved={() => setAdding(false)}
+        />
       )}
       {(error || moveError) && (
         <Typography level='body-sm' color='danger' sx={{ mb: 2 }}>
@@ -548,8 +584,8 @@ const ResourceSettings = () => {
         )}
       </Sheet>
       <Typography level='body-sm' sx={{ color: 'text.tertiary', mt: 2 }}>
-        Hidden blocks stay here for admins and managers to open. A block you
-        added can be deleted once its documents are gone.
+        Hidden blocks stay here for admins and managers to open. Any block can
+        be deleted once it's empty (no documents, contacts or entries).
       </Typography>
     </Container>
   )

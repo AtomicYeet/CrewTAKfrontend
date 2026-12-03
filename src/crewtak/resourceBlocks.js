@@ -13,6 +13,25 @@ export const ACCESS_LEVELS = [
 
 const RANK = { admins: 2, everyone: 0, managers: 1 }
 
+// Block types, picked when adding a block. Only one phone book is allowed.
+export const BLOCK_KINDS = [
+  { label: 'Documents', value: 'documents', hint: 'Upload PDFs, Word, Excel or pictures' },
+  { label: 'Passwords & PINs', value: 'passwords', hint: 'Shared logins and codes, hidden until tapped' },
+  { label: 'Phone book', value: 'contacts', hint: 'Names, phone numbers and emails' },
+]
+
+export const kindLabel = kind =>
+  BLOCK_KINDS.find(k => k.value === kind)?.label || kind
+
+// Only document blocks take file types.
+export const usesFileTypes = kind => kind === 'documents'
+
+// Types that can be added now: the phone book only if there isn't one.
+export const addableKinds = blocks =>
+  BLOCK_KINDS.filter(
+    k => k.value !== 'contacts' || !(blocks || []).some(b => b.kind === 'contacts'),
+  )
+
 export const accessLabel = value =>
   ACCESS_LEVELS.find(l => l.value === value)?.label || value
 
@@ -38,6 +57,8 @@ export const BLOCK_ICONS = [
   'medical',
   'warning',
   'build',
+  'lock',
+  'key',
 ]
 
 export const MAX_BLOCK_TITLE = 60
@@ -48,9 +69,19 @@ export const NEW_BLOCK = {
   fileTypes: ALL_FILE_TYPES,
   hidden: false,
   icon: 'folder',
+  kind: 'documents',
   manageAccess: 'managers',
   title: '',
   viewAccess: 'everyone',
+}
+
+// Starting icon and access for a new block of each type. Passwords and the
+// phone book start open to the whole crew; documents start with admins and
+// managers uploading.
+export const KIND_DEFAULTS = {
+  contacts: { icon: 'contacts', manageAccess: 'everyone', viewAccess: 'everyone' },
+  documents: { icon: 'folder', manageAccess: 'managers', viewAccess: 'everyone' },
+  passwords: { icon: 'lock', manageAccess: 'everyone', viewAccess: 'everyone' },
 }
 
 const collapseSpaces = s =>
@@ -60,8 +91,9 @@ const collapseSpaces = s =>
 
 export const normalizeBlockFields = (fields = {}, kind = 'documents') => ({
   blurb: collapseSpaces(fields.blurb),
-  fileTypes:
-    kind === 'contacts' ? [] : normalizeFileTypes(fields.fileTypes || []),
+  fileTypes: usesFileTypes(kind)
+    ? normalizeFileTypes(fields.fileTypes || [])
+    : [],
   hidden: Boolean(fields.hidden),
   icon: String(fields.icon || '').trim() || 'folder',
   manageAccess: fields.manageAccess,
@@ -82,7 +114,7 @@ export const blockError = (fields, kind = 'documents') => {
     return 'Pick who can view and who can manage'
   if (!manageAllowed(f.viewAccess, f.manageAccess))
     return "Who can manage can't be wider than who can view"
-  if (kind !== 'contacts' && !f.fileTypes.length)
+  if (usesFileTypes(kind) && !f.fileTypes.length)
     return 'Pick at least one file type'
   return null
 }
@@ -94,6 +126,7 @@ export const blockCountText = block => {
   const n = block?.count
   if (n == null) return ''
   if (block.kind === 'contacts') return `${n} saved`
+  if (block.kind === 'passwords') return `${n} ${n === 1 ? 'entry' : 'entries'}`
   return `${n} ${n === 1 ? 'document' : 'documents'}`
 }
 
@@ -118,6 +151,12 @@ export const moveKey = (keys, index, delta) => {
   out.splice(to, 0, k)
   return out
 }
+
+// What a block holds, for its row in Module Settings.
+export const blockKindSummary = (block, fileTypesHint) =>
+  usesFileTypes(block.kind)
+    ? fileTypesHint(block.fileTypes || [])
+    : kindLabel(block.kind)
 
 // Who can upload, for the note crew members see on a document block.
 export const manageNote = level => {

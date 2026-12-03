@@ -9,11 +9,11 @@ import App from '@/App'
 import AWS from '@/crewtak/AWS'
 import CompletionLog from '@/crewtak/CompletionLog'
 import Contacts from '@/crewtak/Contacts'
-import { DocumentsPage } from '@/crewtak/Documents'
 import FireExtinguishers from '@/crewtak/FireExtinguishers'
 import LiveMap from '@/crewtak/LiveMap'
 import PassOnLog from '@/crewtak/PassOnLog'
 import Resources from '@/crewtak/Resources'
+import ResourceBlockPage from '@/crewtak/ResourceBlockPage'
 import ResourceSettings from '@/crewtak/ResourceSettings'
 import Schedule from '@/crewtak/Schedule'
 import ShiftInfo from '@/crewtak/ShiftInfo'
@@ -370,10 +370,11 @@ const Router = createBrowserRouter([
         element: <ResourceSettings />,
       },
       {
-        // Document blocks: /resources/policies, /resources/union,
-        // /resources/crash-charts and any added in Module Settings.
+        // Document and Passwords & PINs blocks: /resources/policies,
+        // /resources/union, /resources/crash-charts and any added in
+        // Module Settings.
         path: '/resources/:blockKey',
-        element: <DocumentsPage />,
+        element: <ResourceBlockPage />,
       },
       {
         path: '/shopping',

@@ -30,7 +30,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import PropTypes from 'prop-types'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link as RouterLink, useParams } from 'react-router-dom'
+import { Link as RouterLink } from 'react-router-dom'
 
 import { apiClient } from '@/utils/ApiClient'
 
@@ -625,12 +625,6 @@ const Documents = ({ category }) => {
 
 Documents.propTypes = {
   category: PropTypes.string.isRequired,
-}
-
-// Route element for /resources/:blockKey.
-export const DocumentsPage = () => {
-  const { blockKey } = useParams()
-  return <Documents key={blockKey} category={blockKey} />
 }
 
 export default Documents

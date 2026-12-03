@@ -36,7 +36,8 @@ export const useResourceBlocks = () =>
 
 // Add a document library (key is null) or change a block.
 export const saveBlock = async ({ key, kind = 'documents', ...fields }) => {
-  const body = JSON.stringify(normalizeBlockFields(fields, kind))
+  // The type is only read when adding a block.
+  const body = JSON.stringify({ ...normalizeBlockFields(fields, kind), kind })
   const resp = key
     ? await apiClient.put(
         `/crewtak/resource-blocks/${encodeURIComponent(key)}`,

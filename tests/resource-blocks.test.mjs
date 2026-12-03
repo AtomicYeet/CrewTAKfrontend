@@ -82,3 +82,20 @@ test('move up and down', () => {
   assert.equal(moveKey(keys, 0, -1), keys)
   assert.equal(moveKey(keys, 2, 1), keys)
 })
+
+test('block types', async () => {
+  const { addableKinds, blockKindSummary, KIND_DEFAULTS, usesFileTypes } =
+    await import('../src/crewtak/resourceBlocks.js')
+  const { fileTypesHint } = await import('../src/crewtak/documents.js')
+  const withBook = [{ kind: 'contacts' }, { kind: 'documents' }]
+  assert.deepEqual(addableKinds(withBook).map(k => k.value), ['documents', 'passwords'])
+  assert.deepEqual(addableKinds([]).map(k => k.value), ['documents', 'passwords', 'contacts'])
+  assert.equal(usesFileTypes('passwords'), false)
+  assert.equal(KIND_DEFAULTS.passwords.manageAccess, 'everyone')
+  assert.equal(blockError({ ...ok, fileTypes: [], icon: 'lock' }, 'passwords'), null)
+  assert.deepEqual(normalizeBlockFields(ok, 'passwords').fileTypes, [])
+  assert.equal(blockKindSummary({ kind: 'passwords' }, fileTypesHint), 'Passwords & PINs')
+  assert.equal(blockKindSummary({ fileTypes: ['pdf'], kind: 'documents' }, fileTypesHint), 'PDF')
+  assert.equal(blockCountText({ count: 1, kind: 'passwords' }), '1 entry')
+  assert.equal(blockCountText({ count: 3, kind: 'passwords' }), '3 entries')
+})
