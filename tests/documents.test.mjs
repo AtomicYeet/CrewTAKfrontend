@@ -3,10 +3,12 @@ import test from 'node:test'
 
 import {
   absoluteLink,
-  DOC_CATEGORIES,
+  docAccept,
   documentError,
   documentMatches,
   fileError,
+  fileTypesHint,
+  fileTypesText,
   formatBytes,
   kindForName,
   MAX_DOC_BYTES,
@@ -14,10 +16,24 @@ import {
   titleFromFileName,
 } from '../src/crewtak/documents.js'
 
-test('two document blocks under Resources', () => {
-  assert.deepEqual(Object.keys(DOC_CATEGORIES), ['policies', 'union'])
-  assert.equal(DOC_CATEGORIES.policies.path, '/resources/policies')
-  assert.equal(DOC_CATEGORIES.union.title, 'Union Docs')
+test('file types a block can take', () => {
+  const crash = ['image', 'pdf']
+  assert.equal(
+    fileTypesText(crash),
+    'PDF and image (JPG, PNG, GIF, WebP, HEIC)',
+  )
+  assert.equal(fileTypesHint(crash), 'PDF or picture')
+  assert.equal(fileTypesHint(['pdf', 'word', 'excel', 'image']), 'PDF, Word, Excel or picture')
+  assert.equal(fileError({ name: 'B737.pdf', size: 10 }, crash), null)
+  assert.equal(fileError({ name: 'A320.HEIC', size: 10 }, crash), null)
+  // Same wording as the server (block_rules.go fileTypeAllowed).
+  assert.equal(
+    fileError({ name: 'charts.docx', size: 10 }, crash),
+    'Only PDF and image (JPG, PNG, GIF, WebP, HEIC) files can be uploaded here',
+  )
+  assert.equal(docAccept(['pdf']), '.pdf,application/pdf')
+  assert.match(docAccept(crash), /image\/\*/)
+  assert.doesNotMatch(docAccept(crash), /docx/)
 })
 
 test('file types and size match the backend', () => {

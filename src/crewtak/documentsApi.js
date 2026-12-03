@@ -4,7 +4,8 @@ import { apiClient } from '@/utils/ApiClient'
 
 import { normalizeDocument, sortDocuments } from './documents'
 
-// Server calls for Resources → Policies / Union Docs.
+// Server calls for the Resources document blocks (Policies, Union Docs,
+// Crash Charts, ...). `category` is the block's key.
 // Backend: internal/crewtak/resources/documents.go.
 
 export const documentsQueryKey = category => ['crewtakDocuments', category]
@@ -30,6 +31,7 @@ export const fetchDocuments = async category => {
     throw new Error(await errorFrom(resp, 'Could not load documents'))
   const body = await resp.json()
   return {
+    block: body.block || null,
     canManage: Boolean(body.canManage),
     documents: sortDocuments(body.res || []),
   }
@@ -99,4 +101,7 @@ export const useDocuments = category =>
     queryFn: () => fetchDocuments(category),
     queryKey: documentsQueryKey(category),
     refetchInterval: 60 * 60 * 1000,
+    // A block you can't open (or that was deleted) won't start working on a
+    // retry; show the reason straight away.
+    retry: 1,
   })

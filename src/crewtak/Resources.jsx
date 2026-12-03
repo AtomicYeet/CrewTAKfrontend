@@ -1,11 +1,7 @@
-import {
-  ChevronRight,
-  ContactPhoneOutlined,
-  GavelOutlined,
-  HandshakeOutlined,
-} from '@mui/icons-material'
+import { ChevronRight, SettingsOutlined } from '@mui/icons-material'
 import {
   Container,
+  IconButton,
   List,
   ListItem,
   ListItemButton,
@@ -16,88 +12,83 @@ import {
 } from '@mui/joy'
 import { Link as RouterLink } from 'react-router-dom'
 
-import { useContacts } from './contactsApi'
-import { DOC_CATEGORIES } from './documents'
-import { useDocuments } from './documentsApi'
+import BlockIcon from './BlockIcon'
 import { ModuleHeader } from './ModulePlaceholder'
+import { blockCountText, blockPath, hubBlocks } from './resourceBlocks'
+import { useResourceBlocks } from './resourceBlocksApi'
 
-// Resources module (/resources): station reference info. Work in progress;
-// each section is its own subpage: Contacts (phone book), Policies and
-// Union Docs (document libraries everyone on the crew can view).
-const SECTIONS = [
-  {
-    to: '/resources/contacts',
-    title: 'Contacts',
-    blurb: 'Phone book: names, phone numbers and emails',
-    icon: ContactPhoneOutlined,
-    testId: 'resources-contacts',
-    count: 'contacts',
-  },
-  {
-    to: DOC_CATEGORIES.policies.path,
-    title: DOC_CATEGORIES.policies.title,
-    blurb: DOC_CATEGORIES.policies.blurb,
-    icon: GavelOutlined,
-    testId: DOC_CATEGORIES.policies.testId,
-    count: 'policies',
-  },
-  {
-    to: DOC_CATEGORIES.union.path,
-    title: DOC_CATEGORIES.union.title,
-    blurb: DOC_CATEGORIES.union.blurb,
-    icon: HandshakeOutlined,
-    testId: DOC_CATEGORIES.union.testId,
-    count: 'union',
-  },
-]
-
-const countText = (key, n) => {
-  if (n == null) return ''
-  if (key === 'contacts') return ` · ${n} saved`
-  return ` · ${n} ${n === 1 ? 'document' : 'documents'}`
-}
-
+// Resources module (/resources): station reference info. Work in progress.
+// The blocks (Contacts, Policies, Union Docs, Crash Charts, and any added
+// later) come from the server; admins and managers change them from the gear
+// icon → Module Settings (/resources/settings).
 const Resources = () => {
-  const { data: contacts } = useContacts()
-  const { data: policies } = useDocuments('policies')
-  const { data: union } = useDocuments('union')
-  const counts = {
-    contacts: contacts?.length,
-    policies: policies?.documents.length,
-    union: union?.documents.length,
-  }
+  const { data, error, isLoading } = useResourceBlocks()
+  const blocks = hubBlocks(data?.blocks)
 
   return (
     <Container maxWidth='md' sx={{ py: 3 }}>
-      <ModuleHeader title='Resources' />
+      <ModuleHeader
+        title='Resources'
+        actions={
+          data?.canEditSettings && (
+            <IconButton
+              aria-label='Module settings'
+              component={RouterLink}
+              data-testid='resources-settings'
+              to='/resources/settings'
+              variant='outlined'
+            >
+              <SettingsOutlined />
+            </IconButton>
+          )
+        }
+      />
+      {error && (
+        <Typography level='body-sm' color='danger' sx={{ mb: 2 }}>
+          {error.message}
+        </Typography>
+      )}
       <Sheet variant='outlined' sx={{ borderRadius: 'lg', overflow: 'hidden' }}>
         <List sx={{ '--ListItem-paddingY': '12px', py: 0 }}>
-          {SECTIONS.map(({ blurb, count, icon: Icon, testId, title, to }) => (
-            <ListItem key={to}>
+          {blocks.map(block => (
+            <ListItem key={block.key}>
               <ListItemButton
                 component={RouterLink}
-                to={to}
-                data-testid={testId}
+                to={blockPath(block)}
+                data-testid={`resources-${block.key}`}
               >
                 <ListItemDecorator>
-                  <Icon />
+                  <BlockIcon icon={block.icon} />
                 </ListItemDecorator>
                 <ListItemContent>
-                  <Typography level='title-md'>{title}</Typography>
+                  <Typography level='title-md'>{block.title}</Typography>
                   <Typography level='body-sm'>
-                    {blurb}
-                    {countText(count, counts[count])}
+                    {block.blurb}
+                    {blockCountText(block)}
                   </Typography>
                 </ListItemContent>
                 <ChevronRight />
               </ListItemButton>
             </ListItem>
           ))}
+          {!isLoading && !blocks.length && (
+            <ListItem>
+              <Typography
+                level='body-sm'
+                sx={{ color: 'text.tertiary', py: 2, textAlign: 'center', width: '100%' }}
+              >
+                Nothing here yet
+              </Typography>
+            </ListItem>
+          )}
         </List>
       </Sheet>
-      <Typography level='body-sm' sx={{ color: 'text.tertiary', mt: 2 }}>
-        More resources will be added here.
-      </Typography>
+      {data?.canEditSettings && (
+        <Typography level='body-sm' sx={{ color: 'text.tertiary', mt: 2 }}>
+          Use the gear to add blocks, reorder them, hide them or change who can
+          see them.
+        </Typography>
+      )}
     </Container>
   )
 }

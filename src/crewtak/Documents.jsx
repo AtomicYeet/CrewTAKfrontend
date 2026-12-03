@@ -16,6 +16,7 @@ import {
 import {
   Box,
   Button,
+  Chip,
   CircularProgress,
   Container,
   FormControl,
@@ -29,17 +30,18 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import PropTypes from 'prop-types'
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link as RouterLink } from 'react-router-dom'
+import { Link as RouterLink, useParams } from 'react-router-dom'
 
 import { apiClient } from '@/utils/ApiClient'
 
 import {
   absoluteLink,
-  DOC_ACCEPT,
-  DOC_CATEGORIES,
+  ALL_FILE_TYPES,
+  docAccept,
   documentError,
   documentMatches,
   fileError,
+  fileTypesHint,
   formatBytes,
   formatDocDate,
   titleFromFileName,
@@ -54,10 +56,12 @@ import {
   useDocuments,
 } from './documentsApi'
 import { ModuleHeader } from './ModulePlaceholder'
+import { manageNote } from './resourceBlocks'
 
-// Resources → Policies (/resources/policies) and Union Docs (/resources/union).
-// Everyone on the crew can open and download. Admins and managers can
-// upload, rename, replace (older files are kept as history) and delete.
+// Resources document blocks: /resources/<block key>, e.g. /resources/policies,
+// /resources/union, /resources/crash-charts. Who can open them and who can
+// upload, rename, replace (older files are kept as history) and delete is set
+// per block in Resources → Module Settings, as are the file types it takes.
 
 const KIND_ICONS = {
   Excel: TableChartOutlined,
@@ -128,13 +132,13 @@ ConfirmDelete.propTypes = {
 }
 
 // Hidden file input opened by a button.
-const useFilePicker = onPick => {
+const useFilePicker = (onPick, fileTypes) => {
   const ref = useRef(null)
   const input = (
     <input
       ref={ref}
       type='file'
-      accept={DOC_ACCEPT}
+      accept={docAccept(fileTypes)}
       hidden
       data-testid='document-file-input'
       onChange={e => {
@@ -148,19 +152,19 @@ const useFilePicker = onPick => {
 }
 
 // Upload form (new document), or title/notes editor when `doc` is set.
-const DocumentForm = ({ category, doc, onCancel, onSaved }) => {
+const DocumentForm = ({ category, doc, fileTypes, onCancel, onSaved }) => {
   const queryClient = useQueryClient()
   const [file, setFile] = useState(null)
   const [title, setTitle] = useState(doc?.title || '')
   const [notes, setNotes] = useState(doc?.notes || '')
   const [error, setError] = useState(null)
   const picker = useFilePicker(picked => {
-    const problem = fileError(picked)
+    const problem = fileError(picked, fileTypes)
     setError(problem)
     if (problem) return
     setFile(picked)
     if (!title.trim()) setTitle(titleFromFileName(picked.name))
-  })
+  }, fileTypes)
 
   const mutation = useMutation({
     mutationFn: fields =>
@@ -177,7 +181,8 @@ const DocumentForm = ({ category, doc, onCancel, onSaved }) => {
   const submit = e => {
     e.preventDefault()
     const problem =
-      (!doc && fileError(file)) || documentError({ notes, title }, file?.name)
+      (!doc && fileError(file, fileTypes)) ||
+      documentError({ notes, title }, file?.name)
     setError(problem)
     if (!problem) mutation.mutate({ notes, title })
   }
@@ -216,7 +221,7 @@ const DocumentForm = ({ category, doc, onCancel, onSaved }) => {
           >
             {file
               ? `${file.name} · ${formatBytes(file.size)}`
-              : 'PDF, Word, Excel or image · up to 50 MB'}
+              : `${fileTypesHint(fileTypes)} · up to 50 MB`}
           </Typography>
         </Box>
       )}
@@ -279,6 +284,7 @@ const DocumentForm = ({ category, doc, onCancel, onSaved }) => {
 DocumentForm.propTypes = {
   category: PropTypes.string.isRequired,
   doc: documentShape,
+  fileTypes: PropTypes.arrayOf(PropTypes.string).isRequired,
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
 }
@@ -341,7 +347,14 @@ HistoryRow.propTypes = {
   version: versionShape.isRequired,
 }
 
-const DocumentRow = ({ canManage, category, doc, onEdit, setError }) => {
+const DocumentRow = ({
+  canManage,
+  category,
+  doc,
+  fileTypes,
+  onEdit,
+  setError,
+}) => {
   const queryClient = useQueryClient()
   const [showHistory, setShowHistory] = useState(false)
   const refresh = () =>
@@ -367,10 +380,10 @@ const DocumentRow = ({ canManage, category, doc, onEdit, setError }) => {
     onSuccess: refresh,
   })
   const picker = useFilePicker(file => {
-    const problem = fileError(file)
+    const problem = fileError(file, fileTypes)
     if (problem) setError(problem)
     else replace.mutate({ file, id: doc.id })
-  })
+  }, fileTypes)
 
   const current = doc.current
   const older = (doc.versions || []).slice(1)
@@ -477,13 +490,16 @@ DocumentRow.propTypes = {
   canManage: PropTypes.bool,
   category: PropTypes.string.isRequired,
   doc: documentShape.isRequired,
+  fileTypes: PropTypes.arrayOf(PropTypes.string).isRequired,
   onEdit: PropTypes.func.isRequired,
   setError: PropTypes.func.isRequired,
 }
 
 const Documents = ({ category }) => {
-  const info = DOC_CATEGORIES[category]
   const { data, error, isLoading } = useDocuments(category)
+  const block = data?.block
+  const title = block?.title || ''
+  const fileTypes = block?.fileTypes?.length ? block.fileTypes : ALL_FILE_TYPES
   const documents = useMemo(() => data?.documents || [], [data])
   const canManage = Boolean(data?.canManage)
   const [adding, setAdding] = useState(false)
@@ -498,7 +514,8 @@ const Documents = ({ category }) => {
 
   let emptyText = null
   if (isLoading) emptyText = 'Loading…'
-  else if (!documents.length) emptyText = info.emptyText
+  else if (error) emptyText = null
+  else if (!documents.length) emptyText = `Nothing in ${title} yet`
   else if (!shown.length) emptyText = 'No documents match your search'
 
   return (
@@ -513,7 +530,7 @@ const Documents = ({ category }) => {
         Resources
       </Link>
       <ModuleHeader
-        title={info.title}
+        title={title || (error ? 'Resources' : '…')}
         actions={
           canManage &&
           !adding && (
@@ -530,9 +547,15 @@ const Documents = ({ category }) => {
           )
         }
       />
+      {block?.hidden && (
+        <Chip size='sm' variant='soft' color='neutral' sx={{ mb: 2 }}>
+          Hidden from the Resources page
+        </Chip>
+      )}
       {adding && (
         <DocumentForm
           category={category}
+          fileTypes={fileTypes}
           onCancel={() => setAdding(false)}
           onSaved={() => setAdding(false)}
         />
@@ -544,7 +567,7 @@ const Documents = ({ category }) => {
       )}
       {documents.length > 0 && (
         <Input
-          aria-label={`Search ${info.title}`}
+          aria-label={`Search ${title}`}
           placeholder='Search titles, notes or file names'
           startDecorator={<SearchRounded />}
           value={query}
@@ -563,6 +586,7 @@ const Documents = ({ category }) => {
               key={doc.id}
               category={category}
               doc={doc}
+              fileTypes={fileTypes}
               onCancel={() => setEditingId(null)}
               onSaved={() => setEditingId(null)}
             />
@@ -572,6 +596,7 @@ const Documents = ({ category }) => {
               canManage={canManage}
               category={category}
               doc={doc}
+              fileTypes={fileTypes}
               setError={setRowError}
               onEdit={() => {
                 setAdding(false)
@@ -589,9 +614,9 @@ const Documents = ({ category }) => {
           </Typography>
         )}
       </Sheet>
-      {!isLoading && !canManage && (
+      {block && !canManage && manageNote(block.manageAccess) && (
         <Typography level='body-sm' sx={{ color: 'text.tertiary', mt: 2 }}>
-          Admins and managers can upload and update documents.
+          {manageNote(block.manageAccess)}
         </Typography>
       )}
     </Container>
@@ -599,7 +624,13 @@ const Documents = ({ category }) => {
 }
 
 Documents.propTypes = {
-  category: PropTypes.oneOf(Object.keys(DOC_CATEGORIES)).isRequired,
+  category: PropTypes.string.isRequired,
+}
+
+// Route element for /resources/:blockKey.
+export const DocumentsPage = () => {
+  const { blockKey } = useParams()
+  return <Documents key={blockKey} category={blockKey} />
 }
 
 export default Documents

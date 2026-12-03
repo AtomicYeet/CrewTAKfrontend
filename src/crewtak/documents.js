@@ -1,23 +1,8 @@
-// Policies and Union Docs (Resources): document libraries. Plain helpers with
-// no imports so they can be tested with `node --test`. The rules mirror the
-// backend (internal/crewtak/resources/document_rules.go); keep them in step.
-
-export const DOC_CATEGORIES = {
-  policies: {
-    blurb: 'Department policies, SOGs and procedures',
-    emptyText: 'No policies uploaded yet',
-    path: '/resources/policies',
-    testId: 'resources-policies',
-    title: 'Policies',
-  },
-  union: {
-    blurb: 'Union contract (CBA), MOUs and other union documents',
-    emptyText: 'No union documents uploaded yet',
-    path: '/resources/union',
-    testId: 'resources-union',
-    title: 'Union Docs',
-  },
-}
+// Resources document libraries (Policies, Union Docs, Crash Charts and any
+// block added in Module Settings). Plain helpers with no imports so they can
+// be tested with `node --test`. The rules mirror the backend
+// (internal/crewtak/resources/document_rules.go and block_rules.go); keep
+// them in step.
 
 export const MAX_DOC_BYTES = 50 * 1024 * 1024
 const MAX_TITLE = 150
@@ -39,16 +24,86 @@ const KINDS = {
   '.xlsx': 'Excel',
 }
 
+// File type groups a block can accept (block_rules.go fileTypeExts).
+export const FILE_TYPES = [
+  {
+    exts: ['.pdf'],
+    label: 'PDF',
+    mime: ['application/pdf'],
+    name: 'PDF',
+    value: 'pdf',
+  },
+  {
+    exts: ['.doc', '.docx'],
+    label: 'Word',
+    mime: [
+      'application/msword',
+      'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    ],
+    name: 'Word',
+    value: 'word',
+  },
+  {
+    exts: ['.xls', '.xlsx'],
+    label: 'Excel',
+    mime: [
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ],
+    name: 'Excel',
+    value: 'excel',
+  },
+  {
+    exts: ['.jpg', '.jpeg', '.png', '.gif', '.webp', '.heic', '.heif'],
+    label: 'Pictures',
+    mime: ['image/*'],
+    name: 'image (JPG, PNG, GIF, WebP, HEIC)',
+    value: 'image',
+  },
+]
+
+export const ALL_FILE_TYPES = FILE_TYPES.map(t => t.value)
+
+// Known groups only, in the standard order.
+export const normalizeFileTypes = types => {
+  const want = new Set(
+    (types || []).map(t =>
+      String(t || '')
+        .trim()
+        .toLowerCase(),
+    ),
+  )
+  return ALL_FILE_TYPES.filter(t => want.has(t))
+}
+
+const typeInfo = types =>
+  FILE_TYPES.filter(t => normalizeFileTypes(types).includes(t.value))
+
+const andList = names =>
+  names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
+
+// ['pdf', 'image'] → "PDF and image (JPG, PNG, GIF, WebP, HEIC)"
+export const fileTypesText = types => andList(typeInfo(types).map(t => t.name))
+
+// ['pdf', 'image'] → "PDF or picture" (the upload hint)
+export const fileTypesHint = types => {
+  const names = typeInfo(types).map(t =>
+    t.value === 'image' ? 'picture' : t.label,
+  )
+  return names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} or ${names[names.length - 1]}`
+}
+
 // For the file picker's accept attribute.
-export const DOC_ACCEPT = [
-  ...Object.keys(KINDS),
-  'application/pdf',
-  'application/msword',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.ms-excel',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'image/*',
-].join(',')
+export const docAccept = (types = ALL_FILE_TYPES) =>
+  typeInfo(types)
+    .flatMap(t => [...t.exts, ...t.mime])
+    .join(',')
+
+export const DOC_ACCEPT = docAccept()
 
 const collapseSpaces = s =>
   String(s || '')
@@ -62,12 +117,13 @@ export const fileExt = name => {
 
 export const kindForName = name => KINDS[fileExt(name)] || 'File'
 
-// Returns an error message, or null if the file can be uploaded. (The server
-// also checks the file's contents.)
-export const fileError = file => {
+// Returns an error message, or null if the file can be uploaded to a block
+// that takes `types`. (The server also checks the file's contents.)
+export const fileError = (file, types = ALL_FILE_TYPES) => {
   if (!file) return 'Choose a file to upload'
-  if (!KINDS[fileExt(file.name)])
-    return 'Only PDF, Word, Excel and image files (JPG, PNG, GIF, WebP, HEIC) can be uploaded'
+  const ext = fileExt(file.name)
+  if (!typeInfo(types).some(t => t.exts.includes(ext)))
+    return `Only ${fileTypesText(types)} files can be uploaded here`
   if (!file.size) return 'That file is empty'
   if (file.size > MAX_DOC_BYTES) return 'That file is over the 50 MB limit'
   return null

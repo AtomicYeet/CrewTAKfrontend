@@ -17,12 +17,17 @@ const errorFrom = async (resp, fallback) => {
   }
 }
 
+// canManage: whether this person can add / edit / delete (set on the
+// Contacts block in Resources → Module Settings).
 export const fetchContacts = async () => {
   const resp = await apiClient.get('/crewtak/contacts')
   if (!resp.ok)
     throw new Error(await errorFrom(resp, 'Could not load contacts'))
   const body = await resp.json()
-  return sortContacts(body.res || [])
+  return {
+    canManage: body.canManage !== false,
+    contacts: sortContacts(body.res || []),
+  }
 }
 
 export const saveContact = async ({ id, ...fields }) => {

@@ -32,10 +32,12 @@ import {
   useContacts,
 } from './contactsApi'
 import { ModuleHeader } from './ModulePlaceholder'
+import { useResourceBlocks } from './resourceBlocksApi'
 
 // Resources → Contacts (/resources/contacts): the station phone book.
-// Name plus a phone number and/or email. Anyone on the crew can add, edit and
-// delete. Stored in CrewTAK only; not synced with any other address book.
+// Name plus a phone number and/or email. Who can add, edit and delete is set
+// on the Contacts block in Resources → Module Settings (anyone on the crew to
+// start). Stored in CrewTAK only; not synced with any other address book.
 
 const contactShape = PropTypes.shape({
   email: PropTypes.string,
@@ -132,7 +134,7 @@ ContactForm.propTypes = {
 }
 
 // One phone-book row. Delete takes two taps so a stray touch can't remove it.
-const ContactRow = ({ contact, onDelete, onEdit }) => {
+const ContactRow = ({ canManage, contact, onDelete, onEdit }) => {
   const [confirming, setConfirming] = useState(false)
   useEffect(() => {
     if (!confirming) return undefined
@@ -186,39 +188,43 @@ const ContactRow = ({ contact, onDelete, onEdit }) => {
           )}
         </Box>
       </Box>
-      <IconButton
-        aria-label={`Edit ${contact.name}`}
-        size='sm'
-        variant='plain'
-        onClick={onEdit}
-      >
-        <EditOutlined />
-      </IconButton>
-      {confirming ? (
-        <Button
-          color='danger'
-          data-testid='contact-confirm-delete'
-          size='sm'
-          onClick={() => onDelete(contact.id)}
-        >
-          Delete
-        </Button>
-      ) : (
+      {canManage && (
         <IconButton
-          aria-label={`Delete ${contact.name}`}
-          color='danger'
+          aria-label={`Edit ${contact.name}`}
           size='sm'
           variant='plain'
-          onClick={() => setConfirming(true)}
+          onClick={onEdit}
         >
-          <DeleteOutline />
+          <EditOutlined />
         </IconButton>
       )}
+      {canManage &&
+        (confirming ? (
+          <Button
+            color='danger'
+            data-testid='contact-confirm-delete'
+            size='sm'
+            onClick={() => onDelete(contact.id)}
+          >
+            Delete
+          </Button>
+        ) : (
+          <IconButton
+            aria-label={`Delete ${contact.name}`}
+            color='danger'
+            size='sm'
+            variant='plain'
+            onClick={() => setConfirming(true)}
+          >
+            <DeleteOutline />
+          </IconButton>
+        ))}
     </Box>
   )
 }
 
 ContactRow.propTypes = {
+  canManage: PropTypes.bool,
   contact: contactShape.isRequired,
   onDelete: PropTypes.func.isRequired,
   onEdit: PropTypes.func.isRequired,
@@ -226,7 +232,12 @@ ContactRow.propTypes = {
 
 const Contacts = () => {
   const queryClient = useQueryClient()
-  const { data: contacts = [], error, isLoading } = useContacts()
+  const { data, error, isLoading } = useContacts()
+  const contacts = useMemo(() => data?.contacts || [], [data])
+  const canManage = Boolean(data?.canManage)
+  const { data: blockData } = useResourceBlocks()
+  const title =
+    blockData?.blocks.find(b => b.kind === 'contacts')?.title || 'Contacts'
   const [adding, setAdding] = useState(false)
   const [editingId, setEditingId] = useState(null)
   const [query, setQuery] = useState('')
@@ -263,8 +274,9 @@ const Contacts = () => {
         Resources
       </Link>
       <ModuleHeader
-        title='Contacts'
+        title={title}
         actions={
+          canManage &&
           !adding && (
             <Button
               startDecorator={<Add />}
@@ -315,6 +327,7 @@ const Contacts = () => {
           ) : (
             <ContactRow
               key={contact.id}
+              canManage={canManage}
               contact={contact}
               onDelete={id => remove.mutate(id)}
               onEdit={() => {
@@ -333,6 +346,11 @@ const Contacts = () => {
           </Typography>
         )}
       </Sheet>
+      {!isLoading && data && !canManage && (
+        <Typography level='body-sm' sx={{ color: 'text.tertiary', mt: 2 }}>
+          You can view contacts. Ask an admin or manager to add or change one.
+        </Typography>
+      )}
     </Container>
   )
 }
