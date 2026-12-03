@@ -6,6 +6,7 @@ import {
   blockCountText,
   blockError,
   blockPath,
+  blockSubtitle,
   fixManage,
   hubBlocks,
   manageAllowed,
@@ -61,10 +62,13 @@ test('hub shows visible blocks with counts and paths', () => {
   assert.deepEqual(hubBlocks(blocks).map(b => b.key), ['contacts', 'crash-charts'])
   assert.equal(blockPath(blocks[0]), '/resources/contacts')
   assert.equal(blockPath(blocks[1]), '/resources/crash-charts')
-  assert.equal(blockCountText(blocks[0]), ' · 2 saved')
-  assert.equal(blockCountText(blocks[1]), ' · 1 document')
-  assert.equal(blockCountText(blocks[2]), ' · 0 documents')
+  assert.equal(blockCountText(blocks[0]), '2 saved')
+  assert.equal(blockCountText(blocks[1]), '1 document')
+  assert.equal(blockCountText(blocks[2]), '0 documents')
   assert.equal(blockCountText(blocks[3]), '')
+  assert.equal(blockSubtitle({ ...blocks[1], blurb: 'Aircraft charts' }), 'Aircraft charts · 1 document')
+  assert.equal(blockSubtitle(blocks[2]), '0 documents')
+  assert.equal(blockSubtitle({ blurb: 'Only text' }), 'Only text')
   assert.equal(
     accessSummary({ manageAccess: 'managers', viewAccess: 'everyone' }),
     'View: Everyone · Manage: Managers + admins',

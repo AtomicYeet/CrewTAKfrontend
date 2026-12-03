@@ -14,7 +14,7 @@ import { Link as RouterLink } from 'react-router-dom'
 
 import BlockIcon from './BlockIcon'
 import { ModuleHeader } from './ModulePlaceholder'
-import { blockCountText, blockPath, hubBlocks } from './resourceBlocks'
+import { blockPath, blockSubtitle, hubBlocks } from './resourceBlocks'
 import { useResourceBlocks } from './resourceBlocksApi'
 
 // Resources module (/resources): station reference info. Work in progress.
@@ -63,8 +63,7 @@ const Resources = () => {
                 <ListItemContent>
                   <Typography level='title-md'>{block.title}</Typography>
                   <Typography level='body-sm'>
-                    {block.blurb}
-                    {blockCountText(block)}
+                    {blockSubtitle(block)}
                   </Typography>
                 </ListItemContent>
                 <ChevronRight />

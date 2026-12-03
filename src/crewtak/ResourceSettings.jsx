@@ -226,7 +226,7 @@ const BlockForm = ({ block, onCancel, onSaved }) => {
             <IconButton
               key={icon}
               aria-label={`Icon ${icon}`}
-              aria-pressed={fields.icon === icon}
+              data-selected={fields.icon === icon ? 'true' : undefined}
               color={fields.icon === icon ? 'primary' : 'neutral'}
               variant={fields.icon === icon ? 'solid' : 'plain'}
               onClick={() => set({ icon })}

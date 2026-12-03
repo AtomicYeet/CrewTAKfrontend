@@ -93,9 +93,13 @@ export const blockPath = block =>
 export const blockCountText = block => {
   const n = block?.count
   if (n == null) return ''
-  if (block.kind === 'contacts') return ` · ${n} saved`
-  return ` · ${n} ${n === 1 ? 'document' : 'documents'}`
+  if (block.kind === 'contacts') return `${n} saved`
+  return `${n} ${n === 1 ? 'document' : 'documents'}`
 }
+
+// The line under a block's name on the hub: description · count.
+export const blockSubtitle = block =>
+  [block?.blurb, blockCountText(block)].filter(Boolean).join(' · ')
 
 // What the hub shows: blocks this person can open that aren't hidden.
 export const hubBlocks = blocks =>
