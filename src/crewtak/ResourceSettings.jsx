@@ -90,6 +90,7 @@ const AccessField = ({ label, onChange, testId, value, widest }) => (
           value={level.value}
           label={level.label}
           disabled={widest ? !manageAllowed(widest, level.value) : false}
+          slotProps={{ input: { 'data-testid': `${testId}-${level.value}` } }}
           sx={{ m: 0 }}
         />
       ))}
@@ -167,11 +168,12 @@ const BlockForm = ({ block, onCancel, onSaved }) => {
   }
 
   const toggleType = value =>
-    set({
-      fileTypes: fields.fileTypes.includes(value)
-        ? fields.fileTypes.filter(t => t !== value)
-        : [...fields.fileTypes, value],
-    })
+    setFields(f => ({
+      ...f,
+      fileTypes: f.fileTypes.includes(value)
+        ? f.fileTypes.filter(t => t !== value)
+        : [...f.fileTypes, value],
+    }))
 
   const busy = save.isPending || remove.isPending
 
@@ -266,6 +268,7 @@ const BlockForm = ({ block, onCancel, onSaved }) => {
                 label={t.label}
                 checked={fields.fileTypes.includes(t.value)}
                 onChange={() => toggleType(t.value)}
+                slotProps={{ input: { 'data-testid': `block-type-${t.value}` } }}
               />
             ))}
           </Box>
@@ -280,7 +283,10 @@ const BlockForm = ({ block, onCancel, onSaved }) => {
             checked={fields.hidden}
             onChange={e => set({ hidden: e.target.checked })}
             slotProps={{
-              input: { 'aria-label': 'Hide from the Resources page' },
+              input: {
+                'aria-label': 'Hide from the Resources page',
+                'data-testid': 'block-hidden',
+              },
             }}
             sx={{ mr: 1 }}
           />
