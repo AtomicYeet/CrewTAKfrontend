@@ -11,6 +11,7 @@ import AWSSettings from '@/crewtak/AWSSettings'
 import CompletionLog from '@/crewtak/CompletionLog'
 import Contacts from '@/crewtak/Contacts'
 import FireExtinguishers from '@/crewtak/FireExtinguishers'
+import IAFFUnion from '@/crewtak/IAFFUnion'
 import LiveMap from '@/crewtak/LiveMap'
 import PassOnLog from '@/crewtak/PassOnLog'
 import Resources from '@/crewtak/Resources'
@@ -382,6 +383,11 @@ const Router = createBrowserRouter([
         // Module Settings.
         path: '/resources/:blockKey',
         element: <ResourceBlockPage />,
+      },
+      {
+        // Union members only (the page says so to anyone else).
+        path: '/union',
+        element: <IAFFUnion />,
       },
       {
         path: '/shopping',

@@ -4,6 +4,7 @@ import test from 'node:test'
 import {
   contactError,
   contactMatches,
+  contactPhones,
   formatPhone,
   isValidEmail,
   normalizeContact,
@@ -21,9 +22,85 @@ test('normalize tidies spaces and lowercases email', () => {
     {
       email: 'pam.sanders@example.com',
       name: 'Airport Ops',
-      phone: '(920) 555-0142',
+      phones: [{ label: '', number: '(920) 555-0142' }],
     },
   )
+})
+
+test('several phones, each with a typed description', () => {
+  assert.deepEqual(
+    normalizeContact({
+      name: 'Airport Public Safety',
+      phone: 'ignored when phones are sent',
+      phones: [
+        { label: ' Cell ', number: ' 1-920-867-5309 ' },
+        { label: '  ', number: '' },
+        { label: 'Front   Desk', number: '19208675310' },
+      ],
+    }).phones,
+    [
+      { label: 'Cell', number: '1-920-867-5309' },
+      { label: 'Front Desk', number: '19208675310' },
+    ],
+  )
+  assert.deepEqual(normalizeContact({ name: 'X' }).phones, [])
+  const ok = { label: 'Office', number: '4567' }
+  assert.equal(contactError({ name: 'APS', phones: [ok, ok, ok, ok] }), null)
+  assert.equal(
+    contactError({ name: 'X', phones: [ok, { label: 'Office', number: '' }] }),
+    'Phone 2: Enter the number for Office',
+  )
+  assert.equal(
+    contactError({ name: 'X', phones: [ok, { label: 'Desk', number: '12' }] }),
+    'Phone 2: That phone number is too short',
+  )
+  assert.equal(
+    contactError({
+      name: 'X',
+      phones: [{ label: 'x'.repeat(31), number: '4567' }],
+    }),
+    'Descriptions can be at most 30 characters',
+  )
+  assert.match(
+    contactError({ name: 'X', phones: Array(11).fill(ok) }),
+    /at most 10/,
+  )
+  // Only empty rows + an email is fine.
+  assert.equal(
+    contactError({
+      email: 'a@b.co',
+      name: 'X',
+      phones: [{ label: '', number: ' ' }],
+    }),
+    null,
+  )
+})
+
+test('contactPhones falls back to the single phone', () => {
+  assert.deepEqual(contactPhones({ phone: '4567' }), [
+    { label: '', number: '4567' },
+  ])
+  assert.deepEqual(contactPhones({ phone: '4567', phones: [] }), [
+    { label: '', number: '4567' },
+  ])
+  assert.deepEqual(contactPhones({ email: 'a@b.co' }), [])
+  const phones = [{ label: 'Cell', number: '1' }]
+  assert.equal(contactPhones({ phone: '1', phones }), phones)
+})
+
+test('search matches any number and its description', () => {
+  const aps = {
+    email: 'aps@example.gov',
+    name: 'Airport Public Safety',
+    phones: [
+      { label: 'Cell', number: '1-920-867-5309' },
+      { label: 'Office', number: '19208675310' },
+    ],
+  }
+  assert.ok(contactMatches(aps, '867-5310'))
+  assert.ok(contactMatches(aps, '8675309'))
+  assert.ok(contactMatches(aps, 'office'))
+  assert.ok(!contactMatches(aps, '0000'))
 })
 
 test('contact errors match the backend rules', () => {

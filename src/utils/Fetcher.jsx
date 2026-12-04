@@ -951,6 +951,7 @@ const CreateChildUser = (
   crewRank = '',
   qualifications = [],
   hireDate = '',
+  unionMember = false,
 ) => {
   return Fetch(`/users/subaccounts`, {
     method: 'POST',
@@ -965,6 +966,7 @@ const CreateChildUser = (
       crewRank,
       qualifications,
       hireDate,
+      unionMember,
     }),
   })
 }
@@ -1021,6 +1023,15 @@ const UpdateHireDate = (userId, hireDate) => {
     method: 'PUT',
     headers: HEADERS(),
     body: JSON.stringify({ userId, hireDate }),
+  })
+}
+
+// CrewTAK: union member (IAFF) — who can see the IAFF Union module.
+const UpdateUnionMember = (userId, unionMember) => {
+  return Fetch(`/users/subaccounts/union`, {
+    method: 'PUT',
+    headers: HEADERS(),
+    body: JSON.stringify({ userId, unionMember }),
   })
 }
 
@@ -1275,6 +1286,7 @@ export {
   UpdateCrewRole,
   UpdateCrewShift,
   UpdateHireDate,
+  UpdateUnionMember,
   UpdateChoreHistory,
   UpdateChorePriority,
   UpdateDueDate,

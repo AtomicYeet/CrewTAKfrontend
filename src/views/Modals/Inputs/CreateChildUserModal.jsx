@@ -1,5 +1,6 @@
 import {
   Box,
+  Checkbox,
   FormControl,
   FormHelperText,
   Input,
@@ -36,6 +37,7 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
   const [crewRank, setCrewRank] = useState('')
   const [qualifications, setQualifications] = useState([])
   const [hireDate, setHireDate] = useState('')
+  const [unionMember, setUnionMember] = useState(false)
   const [errors, setErrors] = useState({})
   const [touched, setTouched] = useState({})
   const [isSubmitting, setIsSubmitting] = useState(false)
@@ -120,6 +122,7 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
         crewRank,
         qualifications,
         hireDate,
+        unionMember,
       })
       handleClose()
     } catch (error) {
@@ -140,6 +143,7 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
     setCrewRank('')
     setQualifications([])
     setHireDate('')
+    setUnionMember(false)
     setErrors({})
     setTouched({})
     setIsSubmitting(false)
@@ -333,6 +337,18 @@ function CreateChildUserModal({ isOpen, onClose, onSuccess }) {
         </Typography>
         <CrewQualsField value={qualifications} onChange={setQualifications} />
         <FormHelperText>Seats this person can fill. Pick any.</FormHelperText>
+      </FormControl>
+
+      <FormControl sx={{ mb: 2 }}>
+        <Checkbox
+          label='Union member'
+          checked={unionMember}
+          onChange={e => setUnionMember(e.target.checked)}
+          data-testid='new-crew-union'
+        />
+        <FormHelperText>
+          Union members can see the IAFF Union module.
+        </FormHelperText>
       </FormControl>
 
       <FormControl error={!!errors.password} sx={{ mb: 2 }}>

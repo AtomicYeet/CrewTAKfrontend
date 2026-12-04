@@ -10,6 +10,7 @@ import {
   Avatar,
   Box,
   Button,
+  Checkbox,
   Chip,
   CircularProgress,
   Divider,
@@ -44,6 +45,7 @@ import {
   UpdateCrewRole,
   UpdateCrewShift,
   UpdateHireDate,
+  UpdateUnionMember,
 } from '../../utils/Fetcher'
 import { isPlusAccount } from '../../utils/Helpers'
 import ConfirmationModal from '../Modals/Inputs/ConfirmationModal'
@@ -181,6 +183,21 @@ const ChildUserSettings = () => {
       'Could not save qualifications',
     )
 
+  // Union member: who can see the IAFF Union module. Ticking yourself
+  // refreshes your own profile so the module shows up straight away.
+  const [savingUnionId, setSavingUnionId] = useState(null)
+  const handleUnionChange = async (child, unionMember) => {
+    setSavingUnionId(child.id)
+    const saved = await saveCrewField(
+      child,
+      () => UpdateUnionMember(child.id, unionMember),
+      { unionMember },
+      'Could not save union member',
+    )
+    if (saved) queryClient.invalidateQueries({ queryKey: ['userProfile'] })
+    setSavingUnionId(null)
+  }
+
   const handleHireDateSave = (child, hireDate) =>
     saveCrewField(
       child,
@@ -227,6 +244,7 @@ const ChildUserSettings = () => {
         childData.crewRank,
         childData.qualifications,
         childData.hireDate,
+        childData.unionMember,
       )
       if (!response.ok) {
         const error = await response.json()
@@ -577,6 +595,20 @@ const ChildUserSettings = () => {
                               </Option>
                             ))}
                           </Select>
+                          <Checkbox
+                            size='sm'
+                            label='Union member'
+                            checked={Boolean(child.unionMember)}
+                            disabled={savingUnionId === child.id}
+                            onChange={e =>
+                              handleUnionChange(child, e.target.checked)
+                            }
+                            slotProps={{
+                              input: { 'aria-label': `Union member: ${name}` },
+                            }}
+                            data-testid='crew-union'
+                            sx={{ alignItems: 'center', ml: 0.5 }}
+                          />
                         </Box>
                         <Box
                           sx={{

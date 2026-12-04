@@ -1,6 +1,7 @@
 import {
   Add,
   ArrowBack,
+  Close,
   DeleteOutline,
   EditOutlined,
   EmailOutlined,
@@ -24,7 +25,15 @@ import PropTypes from 'prop-types'
 import { useEffect, useMemo, useState } from 'react'
 import { Link as RouterLink } from 'react-router-dom'
 
-import { contactError, contactMatches, formatPhone, telHref } from './contacts'
+import {
+  contactError,
+  contactMatches,
+  contactPhones,
+  formatPhone,
+  MAX_PHONE_LABEL,
+  MAX_PHONES,
+  telHref,
+} from './contacts'
 import {
   CONTACTS_QUERY_KEY,
   deleteContact,
@@ -35,7 +44,8 @@ import { ModuleHeader } from './ModulePlaceholder'
 import { useResourceBlocks } from './resourceBlocksApi'
 
 // Resources → Contacts (/resources/contacts): the station phone book.
-// Name plus a phone number and/or email. Who can add, edit and delete is set
+// Name plus any number of phone numbers (each with an optional typed
+// description, e.g. Cell / Office) and/or an email. Who can add, edit and delete is set
 // on the Contacts block in Resources → Module Settings (anyone on the crew to
 // start). Stored in CrewTAK only; not synced with any other address book.
 
@@ -44,13 +54,26 @@ const contactShape = PropTypes.shape({
   id: PropTypes.number,
   name: PropTypes.string,
   phone: PropTypes.string,
+  phones: PropTypes.arrayOf(
+    PropTypes.shape({ label: PropTypes.string, number: PropTypes.string }),
+  ),
+})
+
+let phoneRowSeq = 0
+const phoneRow = (p = {}) => ({
+  id: `phone-${++phoneRowSeq}`,
+  label: p.label || '',
+  number: p.number || '',
 })
 
 // Add / edit form. `contact` is set when editing.
 const ContactForm = ({ contact, onCancel, onSaved }) => {
   const queryClient = useQueryClient()
   const [name, setName] = useState(contact?.name || '')
-  const [phone, setPhone] = useState(contact?.phone || '')
+  const [phones, setPhones] = useState(() => {
+    const list = contactPhones(contact).map(phoneRow)
+    return list.length ? list : [phoneRow()]
+  })
   const [email, setEmail] = useState(contact?.email || '')
   const [error, setError] = useState(null)
 
@@ -63,9 +86,25 @@ const ContactForm = ({ contact, onCancel, onSaved }) => {
     onError: err => setError(err.message),
   })
 
+  const setPhone = (id, patch) =>
+    setPhones(list => list.map(p => (p.id === id ? { ...p, ...patch } : p)))
+  const addPhone = () =>
+    setPhones(list =>
+      list.length >= MAX_PHONES ? list : [...list, phoneRow()],
+    )
+  const removePhone = id =>
+    setPhones(list => {
+      const left = list.filter(p => p.id !== id)
+      return left.length ? left : [phoneRow()]
+    })
+
   const submit = e => {
     e.preventDefault()
-    const fields = { email, name, phone }
+    const fields = {
+      email,
+      name,
+      phones: phones.map(({ label, number }) => ({ label, number })),
+    }
     const problem = contactError(fields)
     setError(problem)
     if (!problem) mutation.mutate({ ...fields, id: contact?.id })
@@ -92,12 +131,6 @@ const ContactForm = ({ contact, onCancel, onSaved }) => {
     >
       <Box sx={{ display: 'flex', flexWrap: 'wrap', gap: 1.5 }}>
         {field('Name', name, setName, { autoFocus: true, maxLength: 100 })}
-        {field('Phone', phone, setPhone, {
-          autoComplete: 'off',
-          inputMode: 'tel',
-          maxLength: 40,
-          placeholder: '920-555-0142',
-        })}
         {field('Email', email, setEmail, {
           autoComplete: 'off',
           inputMode: 'email',
@@ -105,6 +138,65 @@ const ContactForm = ({ contact, onCancel, onSaved }) => {
           placeholder: 'name@example.com',
         })}
       </Box>
+      <FormLabel sx={{ mb: 0.75, mt: 1.5 }}>Phone numbers</FormLabel>
+      <Box sx={{ display: 'flex', flexDirection: 'column', gap: 1 }}>
+        {phones.map((p, i) => (
+          <Box
+            key={p.id}
+            data-testid={`contact-phone-${i + 1}`}
+            sx={{ alignItems: 'center', display: 'flex', gap: 1 }}
+          >
+            <Input
+              value={p.number}
+              onChange={e => setPhone(p.id, { number: e.target.value })}
+              placeholder='920-555-0142'
+              slotProps={{
+                input: {
+                  'aria-label': i === 0 ? 'Phone' : `Phone ${i + 1}`,
+                  autoComplete: 'off',
+                  inputMode: 'tel',
+                  maxLength: 40,
+                },
+              }}
+              sx={{ flex: '3 1 0', minWidth: 0 }}
+            />
+            <Input
+              value={p.label}
+              onChange={e => setPhone(p.id, { label: e.target.value })}
+              placeholder='Cell, Office…'
+              slotProps={{
+                input: {
+                  'aria-label': `Description for phone ${i + 1}`,
+                  autoComplete: 'off',
+                  maxLength: MAX_PHONE_LABEL,
+                },
+              }}
+              sx={{ flex: '2 1 0', minWidth: 0 }}
+            />
+            <IconButton
+              aria-label={`Remove phone ${i + 1}`}
+              color='neutral'
+              disabled={phones.length === 1 && !p.number && !p.label}
+              size='sm'
+              variant='plain'
+              onClick={() => removePhone(p.id)}
+            >
+              <Close />
+            </IconButton>
+          </Box>
+        ))}
+      </Box>
+      <Button
+        data-testid='contact-add-phone'
+        disabled={phones.length >= MAX_PHONES}
+        size='sm'
+        startDecorator={<Add />}
+        variant='plain'
+        onClick={addPhone}
+        sx={{ mt: 0.5 }}
+      >
+        Add phone
+      </Button>
       {error && (
         <Typography
           level='body-sm'
@@ -142,7 +234,7 @@ const ContactRow = ({ canManage, contact, onDelete, onEdit }) => {
     return () => clearTimeout(id)
   }, [confirming])
 
-  const tel = telHref(contact.phone)
+  const phones = contactPhones(contact)
   return (
     <Box
       data-testid={`contact-row-${contact.id}`}
@@ -166,16 +258,26 @@ const ContactRow = ({ canManage, contact, onDelete, onEdit }) => {
             rowGap: 0.25,
           }}
         >
-          {contact.phone && (
-            <Link
-              href={tel || undefined}
-              level='body-sm'
-              startDecorator={<PhoneOutlined fontSize='small' />}
-              sx={{ fontVariantNumeric: 'tabular-nums' }}
+          {phones.map((p, i) => (
+            <Box
+              key={i}
+              sx={{ alignItems: 'baseline', display: 'inline-flex', gap: 0.75 }}
             >
-              {formatPhone(contact.phone)}
-            </Link>
-          )}
+              <Link
+                href={telHref(p.number) || undefined}
+                level='body-sm'
+                startDecorator={<PhoneOutlined fontSize='small' />}
+                sx={{ fontVariantNumeric: 'tabular-nums' }}
+              >
+                {formatPhone(p.number)}
+              </Link>
+              {p.label && (
+                <Typography level='body-xs' sx={{ color: 'text.tertiary' }}>
+                  {p.label}
+                </Typography>
+              )}
+            </Box>
+          ))}
           {contact.email && (
             <Link
               href={`mailto:${contact.email}`}
@@ -304,7 +406,7 @@ const Contacts = () => {
       {contacts.length > 0 && (
         <Input
           aria-label='Search contacts'
-          placeholder='Search name, phone or email'
+          placeholder='Search name, phone, description or email'
           startDecorator={<SearchRounded />}
           value={query}
           onChange={e => setQuery(e.target.value)}

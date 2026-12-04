@@ -10,6 +10,7 @@ import {
   FilterAlt,
   FireExtinguisher,
   FolderOpen,
+  HandshakeOutlined,
   History,
   LibraryBooksOutlined,
   ListAlt,
@@ -45,6 +46,7 @@ import { useTranslation } from 'react-i18next'
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 
 import { isHiddenRoute } from '@/crewtak/features'
+import { isUnionMember } from '@/crewtak/union'
 import Wordmark from '@/crewtak/Wordmark'
 
 import { version } from '../../../package.json'
@@ -53,6 +55,7 @@ import UserProfileAvatar from '../../components/UserProfileAvatar'
 import { useNavBarTitleContext } from '../../contexts/NavBarTitleContext'
 import { useScrollDirection } from '../../hooks/useScrollDirection'
 import { useResource } from '../../queries/ResourceQueries'
+import { useUserProfile } from '../../queries/UserQueries'
 import { useGlobalSearch } from '../../search/GlobalSearchContext'
 import { apiClient } from '../../utils/ApiClient'
 import NavBarLink from './NavBarLink'
@@ -74,6 +77,7 @@ const NAVBAR_TITLE_KEYS = {
   '/pass-on': 'Pass-On Log',
   '/resources': 'Resources',
   '/resources/contacts': 'Contacts',
+  '/union': 'IAFF Union',
   '/shopping': 'Shopping List',
   '/activities': 'navigation.activities',
   '/archived': 'navigation.archived',
@@ -102,6 +106,7 @@ const SHELL_FREE_PAGES = [
 const NavBar = () => {
   const { t } = useTranslation('common')
   const { data: resource } = useResource()
+  const { data: profile } = useUserProfile()
   const { navBarConfig } = useNavBarTitleContext()
   const { openSearch } = useGlobalSearch()
   const navigate = useNavigate()
@@ -251,6 +256,13 @@ const NavBar = () => {
       icon: <LibraryBooksOutlined />,
     },
     {
+      // Only union members (Settings → Crew Users) see this module.
+      to: '/union',
+      label: 'IAFF Union',
+      icon: <HandshakeOutlined />,
+      unionOnly: true,
+    },
+    {
       to: '/shopping',
       label: 'Shopping List',
       icon: <ShoppingCartOutlined />,
@@ -260,7 +272,9 @@ const NavBar = () => {
       label: t('navigation.settings'),
       icon: <SettingsOutlined />,
     },
-  ].filter(link => !link.to || !isHiddenRoute(link.to))
+  ]
+    .filter(link => !link.to || !isHiddenRoute(link.to))
+    .filter(link => !link.unionOnly || isUnionMember(profile))
 
   const getMenuIcon = () => {
     const menuButton = (

@@ -1,26 +1,56 @@
-// Contacts (Resources → Contacts): the station phone book. Plain helpers with
-// no imports so they can be tested with `node --test`. The checks mirror the
-// backend's normalizeContact (internal/crewtak/resources/contact_fields.go);
-// keep the two in step.
+// Contacts (Resources → Contacts): the station phone book. A contact has a
+// name, any number of phone numbers (each with an optional typed description
+// like "Cell" or "Office") and an email. Plain helpers with no imports so
+// they can be tested with `node --test`. The checks mirror the backend's
+// normalizeContact (internal/crewtak/resources/contact_fields.go); keep the
+// two in step.
 
 const MAX_NAME = 100
 const MAX_PHONE = 40
 const MAX_EMAIL = 254
 const MIN_PHONE_DIGITS = 3
+// Phones per contact and the length of each one's typed description.
+export const MAX_PHONES = 10
+export const MAX_PHONE_LABEL = 30
 const PHONE_CHARS = /^[0-9 +().\-/#*,extEXT]*$/
 
-const collapseSpaces = s => String(s || '').trim().replace(/\s+/g, ' ')
+const collapseSpaces = s =>
+  String(s || '')
+    .trim()
+    .replace(/\s+/g, ' ')
 
 export const phoneDigits = phone => String(phone || '').replace(/\D/g, '')
 
-// Tidies what was typed: spaces collapsed, email lowercased.
-export const normalizeContact = ({ email, name, phone } = {}) => ({
-  email: String(email || '')
-    .trim()
-    .toLowerCase(),
-  name: collapseSpaces(name),
-  phone: collapseSpaces(phone),
-})
+// A contact's numbers as [{ number, label }]. Older contacts (and older
+// callers) only have the single `phone`.
+export const contactPhones = contact => {
+  if (Array.isArray(contact?.phones) && contact.phones.length)
+    return contact.phones
+  return contact?.phone ? [{ label: '', number: contact.phone }] : []
+}
+
+// Tidies what was typed: spaces collapsed, email lowercased, phone rows left
+// completely empty dropped. `phones` is the form's list; `phone` (one number)
+// is still accepted when there's no list.
+export const normalizeContact = ({ email, name, phone, phones } = {}) => {
+  const rows = Array.isArray(phones)
+    ? phones
+    : phone && String(phone).trim()
+      ? [{ label: '', number: phone }]
+      : []
+  return {
+    email: String(email || '')
+      .trim()
+      .toLowerCase(),
+    name: collapseSpaces(name),
+    phones: rows
+      .map(r => ({
+        label: collapseSpaces(r?.label),
+        number: collapseSpaces(r?.number),
+      }))
+      .filter(r => r.number || r.label),
+  }
+}
 
 export const isValidEmail = email => {
   if (!email || email.length > MAX_EMAIL) return false
@@ -28,19 +58,31 @@ export const isValidEmail = email => {
   return Boolean(m && m[1].includes('.') && !m[1].startsWith('.'))
 }
 
+const phoneError = number => {
+  if (!PHONE_CHARS.test(number))
+    return "That phone number has characters it shouldn't"
+  if (phoneDigits(number).length < MIN_PHONE_DIGITS)
+    return 'That phone number is too short'
+  if (number.length > MAX_PHONE)
+    return 'Phone number can be at most 40 characters'
+  return null
+}
+
 // Returns an error message, or null if the contact is fine to save.
 export const contactError = input => {
-  const { email, name, phone } = normalizeContact(input)
+  const { email, name, phones } = normalizeContact(input)
   if (!name) return 'Enter a name'
   if (name.length > MAX_NAME) return 'Name can be at most 100 characters'
-  if (!phone && !email) return 'Add a phone number or an email'
-  if (phone) {
-    if (!PHONE_CHARS.test(phone))
-      return "That phone number has characters it shouldn't"
-    if (phoneDigits(phone).length < MIN_PHONE_DIGITS)
-      return 'That phone number is too short'
-    if (phone.length > MAX_PHONE)
-      return 'Phone number can be at most 40 characters'
+  if (!phones.length && !email) return 'Add a phone number or an email'
+  if (phones.length > MAX_PHONES)
+    return `A contact can have at most ${MAX_PHONES} phone numbers`
+  for (const [i, p] of phones.entries()) {
+    const prefix = phones.length > 1 ? `Phone ${i + 1}: ` : ''
+    if (!p.number) return `${prefix}Enter the number for ${p.label}`
+    const problem = phoneError(p.number)
+    if (problem) return prefix + problem
+    if ([...p.label].length > MAX_PHONE_LABEL)
+      return `${prefix}Descriptions can be at most ${MAX_PHONE_LABEL} characters`
   }
   if (email && !isValidEmail(email))
     return "That email address doesn't look right"
@@ -74,16 +116,19 @@ export const telHref = phone => {
   return `tel:${plus}${d}${ext ? `,${ext}` : ''}`
 }
 
-// Search across name, email and phone (digits match however it's written).
+// Search across name, email, phone descriptions and numbers (digits match
+// however they're written).
 export const contactMatches = (contact, query) => {
   const q = collapseSpaces(query).toLowerCase()
   if (!q) return true
   const name = (contact.name || '').toLowerCase()
   const email = (contact.email || '').toLowerCase()
   if (name.includes(q) || email.includes(q)) return true
+  const phones = contactPhones(contact)
+  if (phones.some(p => (p.label || '').toLowerCase().includes(q))) return true
   const qd = phoneDigits(q)
   if (qd.length >= 3 && /^[\d\s().\-+]+$/.test(q))
-    return phoneDigits(contact.phone).includes(qd)
+    return phones.some(p => phoneDigits(p.number).includes(qd))
   return false
 }
 
