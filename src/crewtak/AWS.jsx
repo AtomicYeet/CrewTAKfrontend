@@ -1,13 +1,25 @@
-import { Add, DeleteOutline, MeetingRoomOutlined } from '@mui/icons-material'
+import {
+  Add,
+  Close,
+  DeleteOutline,
+  MeetingRoomOutlined,
+  SettingsOutlined,
+  WarningAmberRounded,
+} from '@mui/icons-material'
 import {
   Box,
   Button,
   Chip,
   Container,
+  DialogActions,
+  DialogContent,
+  DialogTitle,
   FormControl,
   FormLabel,
   IconButton,
   Input,
+  Modal,
+  ModalDialog,
   Option,
   Select,
   Sheet,
@@ -17,25 +29,36 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import moment from 'moment'
 import PropTypes from 'prop-types'
 import { useEffect, useMemo, useState } from 'react'
+import { Link as RouterLink } from 'react-router-dom'
 
 import {
-  AWS_DOORS,
   AWS_QUERY_KEY,
   awsStatus,
-  createAwsEvent,
+  blankRow,
+  createAwsEvents,
   deleteAwsEvent,
   doorLabel,
   eventsInTour,
   fmtAwsTime,
   fmtDuration,
+  MAX_AWS_ROWS,
   parseHHMM,
+  pickableDoors,
+  rowError,
+  rowSpan,
   useAwsEvents,
+  useAwsSettings,
+  useDoorLabel,
+  windowProblems,
 } from './aws'
 import { SHIFT_COLORS, shiftAt, shiftBoundsAt, shiftDayAt } from './shifts'
 
 // AWS module: add and delete AWS events (one door, a start and an end time).
-// The wall display shows this shift's events read-only. Completed events
-// clear out at shift change. Separate from tasks.
+// The add form takes several rows at once (Date, Start, End, Door). Events
+// outside the earliest-start / latest-end window from AWS settings need a
+// confirm before they're saved. The wall display shows this shift's events
+// read-only. Completed events clear out at shift change. Separate from tasks.
+// Admins get a gear → AWS settings (/aws/settings).
 
 const useClock = () => {
   const [now, setNow] = useState(() => new Date())
@@ -46,71 +69,284 @@ const useClock = () => {
   return now
 }
 
-// Turns the form into start/end Dates. An end time earlier than the start
-// runs past midnight into the next day.
-const buildWindow = ({ date, endText, startText }) => {
-  const s = parseHHMM(startText)
-  const e = parseHHMM(endText)
-  if (!date || !s || !e) return null
-  const start = moment(date, 'YYYY-MM-DD').hours(s.h).minutes(s.m).toDate()
-  const end = moment(date, 'YYYY-MM-DD').hours(e.h).minutes(e.m).toDate()
-  if (end <= start) end.setDate(end.getDate() + 1)
-  return { end, overnight: end.getDate() !== start.getDate(), start }
-}
-
 const shiftLabel = date => {
   const s = shiftAt(date)
   return s ? `${s} Shift · Day ${shiftDayAt(date)}` : ''
 }
 
-const AddLine = ({ onCancel, onSaved }) => {
-  const queryClient = useQueryClient()
-  const [door, setDoor] = useState(null)
-  const [date, setDate] = useState(() => moment().format('YYYY-MM-DD'))
-  const [startText, setStartText] = useState('')
-  const [endText, setEndText] = useState('')
-  const [error, setError] = useState(null)
+const fmtSpan = span =>
+  `${moment(span.start).format('ddd D MMM HHmm')} – ${moment(span.end).format(
+    span.overnight ? 'ddd D MMM HHmm' : 'HHmm',
+  )}`
 
-  const span = buildWindow({ date, endText, startText })
-  const startBad = startText.trim() !== '' && !parseHHMM(startText)
-  const endBad = endText.trim() !== '' && !parseHHMM(endText)
+// Labels show on the first row only on wider screens (they line up as column
+// headings); on phones every row keeps them.
+const labelSx = first => ({
+  display: { xs: 'block', sm: first ? 'block' : 'none' },
+})
 
-  const mutation = useMutation({
-    mutationFn: createAwsEvent,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: AWS_QUERY_KEY })
-      onSaved()
-    },
-    onError: err => setError(err.message),
-  })
+// One row of the add form: Date | Start | End | Door | Duration | ✕.
+const AddRow = ({
+  doors,
+  first,
+  index,
+  onChange,
+  onRemove,
+  row,
+  settings,
+  showErrors,
+}) => {
+  const span = rowSpan(row)
+  const startBad = row.startText.trim() !== '' && !parseHHMM(row.startText)
+  const endBad = row.endText.trim() !== '' && !parseHHMM(row.endText)
+  const problems = windowProblems(span, settings)
+  const n = index + 1
 
-  const submit = e => {
-    e.preventDefault()
-    setError(null)
-    if (!door) {
-      setError('Pick a door')
-    } else if (!span) {
-      setError('Enter start and end as 24-hour times, like 1615')
-    } else {
-      mutation.mutate({ door, end: span.end, start: span.start })
-    }
-  }
-
-  const timeInput = (label, value, setValue, bad) => (
-    <FormControl error={bad} sx={{ width: { xs: '100%', sm: 110 } }}>
-      <FormLabel>{label}</FormLabel>
+  const timeInput = (label, key, bad) => (
+    <FormControl error={bad || (showErrors && !span)}>
+      <FormLabel sx={labelSx(first)}>{label}</FormLabel>
       <Input
-        aria-label={`${label} time`}
+        aria-label={`${label} time${first ? '' : `, row ${n}`}`}
         placeholder='1615'
-        value={value}
+        value={row[key]}
         onChange={e =>
-          setValue(e.target.value.replace(/[^\d:]/g, '').slice(0, 5))
+          onChange({
+            [key]: e.target.value.replace(/[^\d:]/g, '').slice(0, 5),
+          })
         }
         slotProps={{ input: { inputMode: 'numeric', maxLength: 5 } }}
         sx={{ fontVariantNumeric: 'tabular-nums' }}
       />
     </FormControl>
   )
+
+  return (
+    <Box data-testid={`aws-row-${n}`} sx={{ mb: 1.5 }}>
+      <Box
+        sx={{
+          alignItems: 'end',
+          display: 'grid',
+          gap: 1.5,
+          gridTemplateColumns: {
+            xs: '1fr 1fr',
+            sm: '170px 100px 100px minmax(150px, 1fr) 80px 36px',
+          },
+        }}
+      >
+        <FormControl sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' } }}>
+          <FormLabel sx={labelSx(first)}>Date</FormLabel>
+          <Input
+            aria-label={`Date${first ? '' : `, row ${n}`}`}
+            type='date'
+            value={row.date}
+            onChange={e => onChange({ date: e.target.value })}
+          />
+        </FormControl>
+        {timeInput('Start', 'startText', startBad)}
+        {timeInput('End', 'endText', endBad)}
+        <FormControl
+          error={showErrors && !row.door}
+          sx={{ gridColumn: { xs: '1 / -1', sm: 'auto' }, minWidth: 0 }}
+        >
+          <FormLabel sx={labelSx(first)}>Door</FormLabel>
+          <Select
+            aria-label={`Door${first ? '' : `, row ${n}`}`}
+            placeholder='Pick a door'
+            value={row.door}
+            onChange={(_e, v) => onChange({ door: v })}
+          >
+            {doors.map(d => (
+              <Option key={d.key} value={d.key}>
+                {d.label}
+              </Option>
+            ))}
+          </Select>
+        </FormControl>
+        <Box sx={{ pb: 0.75 }}>
+          <Typography
+            level='body-xs'
+            sx={{ ...labelSx(first), color: 'text.tertiary' }}
+          >
+            Duration
+          </Typography>
+          <Typography
+            data-testid={first ? 'aws-duration' : `aws-duration-${n}`}
+            level='title-lg'
+            sx={{ fontVariantNumeric: 'tabular-nums' }}
+          >
+            {span ? fmtDuration(span.end - span.start) : '—'}
+          </Typography>
+        </Box>
+        <Box
+          sx={{
+            alignSelf: 'center',
+            justifySelf: 'end',
+            pt: { sm: first ? 2.5 : 0 },
+          }}
+        >
+          {onRemove && (
+            <IconButton
+              aria-label={`Remove row ${n}`}
+              color='neutral'
+              size='sm'
+              variant='plain'
+              onClick={onRemove}
+            >
+              <Close />
+            </IconButton>
+          )}
+        </Box>
+      </Box>
+      {span && (
+        <Typography level='body-xs' sx={{ color: 'text.secondary', mt: 0.5 }}>
+          {fmtSpan(span)}
+          {span.overnight ? ' (runs past midnight)' : ''}
+          {shiftLabel(span.start) ? ` · ${shiftLabel(span.start)}` : ''}
+        </Typography>
+      )}
+      {problems.length > 0 && (
+        <Typography
+          color='warning'
+          data-testid={`aws-row-${n}-outside`}
+          level='body-xs'
+          startDecorator={<WarningAmberRounded fontSize='small' />}
+          sx={{ mt: 0.25 }}
+        >
+          Outside the AWS window: {problems.join('; ')}
+        </Typography>
+      )}
+    </Box>
+  )
+}
+
+AddRow.propTypes = {
+  doors: PropTypes.array.isRequired,
+  first: PropTypes.bool,
+  index: PropTypes.number.isRequired,
+  onChange: PropTypes.func.isRequired,
+  onRemove: PropTypes.func,
+  row: PropTypes.object.isRequired,
+  settings: PropTypes.object,
+  showErrors: PropTypes.bool,
+}
+
+// Asks the person to confirm events outside the window. Nothing is logged;
+// it's just a check that it was intentional.
+const WindowWarning = ({ flagged, onBack, onConfirm, saving }) => (
+  <Modal open={flagged.length > 0} onClose={onBack}>
+    <ModalDialog
+      data-testid='aws-window-warning'
+      role='alertdialog'
+      sx={{ width: 'min(520px, 94vw)' }}
+    >
+      <DialogTitle>
+        <WarningAmberRounded color='warning' />
+        Outside the AWS window
+      </DialogTitle>
+      <DialogContent>
+        <Typography level='body-sm' sx={{ mb: 1 }}>
+          {flagged.length === 1
+            ? 'This event is outside the AWS earliest start / latest end. ' +
+              'Check it’s right before adding it.'
+            : 'These events are outside the AWS earliest start / latest end. ' +
+              'Check they’re right before adding them.'}
+        </Typography>
+        {flagged.map(f => (
+          <Box key={f.n} sx={{ mb: 1 }}>
+            <Typography level='title-sm'>
+              {f.many ? `Row ${f.n} · ` : ''}
+              {f.door} · {fmtSpan(f.span)}
+            </Typography>
+            <Typography color='warning' level='body-sm'>
+              {f.problems.join('; ')}
+            </Typography>
+          </Box>
+        ))}
+      </DialogContent>
+      <DialogActions>
+        <Button
+          data-testid='aws-window-confirm'
+          color='warning'
+          loading={saving}
+          onClick={onConfirm}
+        >
+          Yes, add anyway
+        </Button>
+        <Button variant='plain' color='neutral' onClick={onBack}>
+          Go back
+        </Button>
+      </DialogActions>
+    </ModalDialog>
+  </Modal>
+)
+
+WindowWarning.propTypes = {
+  flagged: PropTypes.array.isRequired,
+  onBack: PropTypes.func.isRequired,
+  onConfirm: PropTypes.func.isRequired,
+  saving: PropTypes.bool,
+}
+
+const AddForm = ({ onCancel, onSaved }) => {
+  const queryClient = useQueryClient()
+  const { data: settings } = useAwsSettings()
+  const doors = pickableDoors(settings?.doors)
+  const [rows, setRows] = useState(() => [blankRow()])
+  const [error, setError] = useState(null)
+  const [showErrors, setShowErrors] = useState(false)
+  const [flagged, setFlagged] = useState([])
+
+  const mutation = useMutation({
+    mutationFn: createAwsEvents,
+    onSuccess: () => {
+      setFlagged([])
+      queryClient.invalidateQueries({ queryKey: AWS_QUERY_KEY })
+      onSaved()
+    },
+    onError: err => {
+      setFlagged([])
+      setError(err.message)
+    },
+  })
+
+  const many = rows.length > 1
+  const update = (id, patch) =>
+    setRows(list => list.map(r => (r.id === id ? { ...r, ...patch } : r)))
+  const addRow = () =>
+    setRows(list =>
+      list.length >= MAX_AWS_ROWS ? list : [...list, blankRow()],
+    )
+  const removeRow = id => setRows(list => list.filter(r => r.id !== id))
+
+  const save = () =>
+    mutation.mutate(rows.map(r => ({ door: r.door, ...rowSpan(r) })))
+
+  const submit = e => {
+    e.preventDefault()
+    setError(null)
+    const problem = rows
+      .map((r, i) => rowError(r, many ? i + 1 : null))
+      .find(Boolean)
+    if (problem) {
+      setShowErrors(true)
+      setError(problem)
+      return
+    }
+    const outside = rows
+      .map((r, i) => {
+        const span = rowSpan(r)
+        return {
+          door: doorLabel(r.door, settings?.doors),
+          many,
+          n: i + 1,
+          problems: windowProblems(span, settings),
+          span,
+        }
+      })
+      .filter(f => f.problems.length > 0)
+    if (outside.length) setFlagged(outside)
+    else save()
+  }
 
   return (
     <Sheet
@@ -120,81 +356,63 @@ const AddLine = ({ onCancel, onSaved }) => {
       variant='outlined'
       sx={{ borderRadius: 'lg', mb: 3, p: 2 }}
     >
-      <Box
-        sx={{
-          alignItems: 'flex-end',
-          display: 'flex',
-          flexWrap: 'wrap',
-          gap: 1.5,
-        }}
-      >
-        <FormControl
-          sx={{ minWidth: 170, flex: { xs: '1 1 100%', sm: '0 0 auto' } }}
-        >
-          <FormLabel>Door</FormLabel>
-          <Select
-            aria-label='Door'
-            placeholder='Pick a door'
-            value={door}
-            onChange={(_e, v) => setDoor(v)}
-          >
-            {AWS_DOORS.map(d => (
-              <Option key={d.id} value={d.id}>
-                {d.label}
-              </Option>
-            ))}
-          </Select>
-        </FormControl>
-        <FormControl sx={{ width: { xs: '100%', sm: 170 } }}>
-          <FormLabel>Date</FormLabel>
-          <Input
-            aria-label='Date'
-            type='date'
-            value={date}
-            onChange={e => setDate(e.target.value)}
-          />
-        </FormControl>
-        {timeInput('Start', startText, setStartText, startBad)}
-        {timeInput('End', endText, setEndText, endBad)}
-        <Box sx={{ minWidth: 110, pb: 0.75 }}>
-          <Typography level='body-xs' sx={{ color: 'text.tertiary' }}>
-            Duration
-          </Typography>
-          <Typography
-            data-testid='aws-duration'
-            level='title-lg'
-            sx={{ fontVariantNumeric: 'tabular-nums' }}
-          >
-            {span ? fmtDuration(span.end - span.start) : '—'}
-          </Typography>
-        </Box>
-      </Box>
-      {span && (
-        <Typography level='body-sm' sx={{ color: 'text.secondary', mt: 1 }}>
-          {moment(span.start).format('ddd D MMM HHmm')} –{' '}
-          {moment(span.end).format(span.overnight ? 'ddd D MMM HHmm' : 'HHmm')}
-          {span.overnight ? ' (runs past midnight)' : ''}
-          {shiftLabel(span.start) ? ` · ${shiftLabel(span.start)}` : ''}
-        </Typography>
-      )}
+      {rows.map((row, i) => (
+        <AddRow
+          key={row.id}
+          doors={doors}
+          first={i === 0}
+          index={i}
+          row={row}
+          settings={settings}
+          showErrors={showErrors}
+          onChange={patch => update(row.id, patch)}
+          onRemove={many ? () => removeRow(row.id) : null}
+        />
+      ))}
       {error && (
         <Typography color='danger' level='body-sm' sx={{ mt: 1 }}>
           {error}
         </Typography>
       )}
-      <Box sx={{ display: 'flex', gap: 1, justifyContent: 'flex-end', mt: 2 }}>
-        <Button variant='plain' color='neutral' onClick={onCancel}>
-          Cancel
+      <Box
+        sx={{
+          alignItems: 'center',
+          display: 'flex',
+          flexWrap: 'wrap',
+          gap: 1,
+          justifyContent: 'space-between',
+          mt: 1,
+        }}
+      >
+        <Button
+          data-testid='aws-add-row'
+          disabled={rows.length >= MAX_AWS_ROWS}
+          startDecorator={<Add />}
+          variant='plain'
+          onClick={addRow}
+        >
+          Add a row
         </Button>
-        <Button type='submit' loading={mutation.isPending}>
-          Add event
-        </Button>
+        <Box sx={{ display: 'flex', gap: 1 }}>
+          <Button variant='plain' color='neutral' onClick={onCancel}>
+            Cancel
+          </Button>
+          <Button type='submit' loading={mutation.isPending && !flagged.length}>
+            {many ? `Add ${rows.length} events` : 'Add event'}
+          </Button>
+        </Box>
       </Box>
+      <WindowWarning
+        flagged={flagged}
+        saving={mutation.isPending}
+        onBack={() => setFlagged([])}
+        onConfirm={save}
+      />
     </Sheet>
   )
 }
 
-AddLine.propTypes = {
+AddForm.propTypes = {
   onCancel: PropTypes.func.isRequired,
   onSaved: PropTypes.func.isRequired,
 }
@@ -205,7 +423,7 @@ const STATUS_CHIP = {
 }
 
 // One event line. Delete takes two taps so a stray touch can't remove it.
-const EventLine = ({ event, now, onDelete, showDate }) => {
+const EventLine = ({ event, label, now, onDelete, showDate }) => {
   const [confirming, setConfirming] = useState(false)
   useEffect(() => {
     if (!confirming) return undefined
@@ -252,7 +470,7 @@ const EventLine = ({ event, now, onDelete, showDate }) => {
             textDecoration: done ? 'line-through' : 'none',
           }}
         >
-          {doorLabel(event.door)}
+          {label(event.door)}
         </Typography>
         {chip && (
           <Chip color={chip.color} size='sm' variant='soft'>
@@ -301,7 +519,7 @@ const EventLine = ({ event, now, onDelete, showDate }) => {
         </Button>
       ) : (
         <IconButton
-          aria-label={`Delete ${doorLabel(event.door)} ${fmtAwsTime(event.start)}`}
+          aria-label={`Delete ${label(event.door)} ${fmtAwsTime(event.start)}`}
           color='neutral'
           size='sm'
           variant='plain'
@@ -317,6 +535,7 @@ const EventLine = ({ event, now, onDelete, showDate }) => {
 
 EventLine.propTypes = {
   event: PropTypes.object.isRequired,
+  label: PropTypes.func.isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
   onDelete: PropTypes.func.isRequired,
   showDate: PropTypes.bool,
@@ -353,6 +572,8 @@ const AWS = () => {
   const now = useClock()
   const queryClient = useQueryClient()
   const { data: events = [], isError, isLoading } = useAwsEvents()
+  const { data: settings } = useAwsSettings()
+  const label = useDoorLabel()
   const [adding, setAdding] = useState(false)
   const [error, setError] = useState(null)
 
@@ -392,6 +613,7 @@ const AWS = () => {
     <EventLine
       key={e.id}
       event={e}
+      label={label}
       now={now}
       onDelete={id => remove.mutate(id)}
       showDate={showDate}
@@ -425,11 +647,22 @@ const AWS = () => {
               {shift} Shift · Day {shiftDay}
             </Chip>
           )}
+          {settings?.canEditSettings && (
+            <IconButton
+              aria-label='AWS settings'
+              component={RouterLink}
+              data-testid='aws-settings'
+              to='/aws/settings'
+              variant='outlined'
+            >
+              <SettingsOutlined />
+            </IconButton>
+          )}
         </Box>
       </Box>
 
       {adding ? (
-        <AddLine
+        <AddForm
           onCancel={() => setAdding(false)}
           onSaved={() => setAdding(false)}
         />

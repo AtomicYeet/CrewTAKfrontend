@@ -28,11 +28,11 @@ import { useCircleMembers } from '@/queries/UserQueries'
 
 import {
   awsStatus,
-  doorLabel,
   eventsInTour,
   fmtAwsTime,
   fmtDuration,
   useAwsEvents,
+  useDoorLabel,
 } from './aws'
 import { ACCENT, BRAND_BLUE } from './brand'
 import MoonPhase from './MoonPhase'
@@ -1039,7 +1039,7 @@ DinnerPanel.propTypes = {
 // AWS events in this 48-hour tour, read-only (added and deleted on the AWS
 // page). Finished ones are struck through; the running one is highlighted.
 // Events for other crews' tours don't show until that tour starts.
-const AwsLine = ({ event, now }) => {
+const AwsLine = ({ event, label, now }) => {
   const status = awsStatus(event, now)
   const done = status === 'done'
   const active = status === 'active'
@@ -1066,7 +1066,7 @@ const AwsLine = ({ event, now }) => {
           textOverflow: 'ellipsis',
         }}
       >
-        {doorLabel(event.door)}
+        {label(event.door)}
       </Typography>
       <Typography sx={{ ...cell, fontSize: VALUE_FONT, fontWeight: 700 }}>
         {fmtAwsTime(event.start)}–{fmtAwsTime(event.end)}
@@ -1088,11 +1088,13 @@ const AwsLine = ({ event, now }) => {
 
 AwsLine.propTypes = {
   event: PropTypes.object.isRequired,
+  label: PropTypes.func.isRequired,
   now: PropTypes.instanceOf(Date).isRequired,
 }
 
 const AwsPanel = ({ bounds, now, shiftDay }) => {
   const { data: events, isError } = useAwsEvents()
+  const label = useDoorLabel()
   const inTour = useMemo(() => eventsInTour(events, bounds), [events, bounds])
   const remaining = inTour.filter(e => awsStatus(e, now) !== 'done').length
 
@@ -1152,7 +1154,7 @@ const AwsPanel = ({ bounds, now, shiftDay }) => {
                     }}
                   >
                     {list.map(e => (
-                      <AwsLine key={e.id} event={e} now={now} />
+                      <AwsLine key={e.id} event={e} label={label} now={now} />
                     ))}
                   </Box>
                 ) : (

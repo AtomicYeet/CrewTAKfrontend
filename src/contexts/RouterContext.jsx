@@ -7,6 +7,7 @@ import {
 
 import App from '@/App'
 import AWS from '@/crewtak/AWS'
+import AWSSettings from '@/crewtak/AWSSettings'
 import CompletionLog from '@/crewtak/CompletionLog'
 import Contacts from '@/crewtak/Contacts'
 import FireExtinguishers from '@/crewtak/FireExtinguishers'
@@ -336,6 +337,12 @@ const Router = createBrowserRouter([
       {
         path: '/aws',
         element: <AWS />,
+      },
+      {
+        // Admins only (the page says so to anyone else); opened from the
+        // gear on the AWS page.
+        path: '/aws/settings',
+        element: <AWSSettings />,
       },
       {
         path: '/training',

@@ -3,26 +3,19 @@ import moment from 'moment'
 
 import { apiClient } from '@/utils/ApiClient'
 
-// AWS events: one door held for a set window. Added and deleted on the AWS
-// page (/aws); the wall display lists the ones in the current 48-hour tour,
-// struck through once they've ended. Completed events are cleared by the
-// server at shift change. Nothing here touches tasks.
+import { doorLabel } from './awsRules'
 
-// Keep ids in step with the backend's AWSDoors (internal/crewtak/shiftinfo/aws.go).
-export const AWS_DOORS = [
-  { id: 'bc_east', label: 'BC East' },
-  { id: 'bc_west', label: 'BC West' },
-  { id: 'tsa', label: 'TSA' },
-  { id: 'ff_door', label: 'FF Door' },
-  { id: 'united', label: 'United' },
-  { id: 'delta', label: 'Delta' },
-  { id: 'american', label: 'American' },
-  { id: 'allegiant', label: 'Allegiant' },
-  { id: 'salt_room', label: 'Salt Room' },
-  { id: 'basement', label: 'Basement' },
-]
+// AWS events: one door held for a set window. Added (one or several rows at
+// a time) and deleted on the AWS page (/aws); the wall display lists the ones
+// in the current 48-hour tour, struck through once they've ended. Completed
+// events are cleared by the server at shift change. Nothing here touches
+// tasks.
 
-export const doorLabel = id => AWS_DOORS.find(d => d.id === id)?.label || id
+// The doors and the earliest-start / latest-end window are set in AWS
+// settings (/aws/settings, admins only) and come from the server. The rules
+// that need no imports (door names, rows, the window check) are in
+// ./awsRules so they can be tested with plain Node.
+export * from './awsRules'
 
 export const AWS_QUERY_KEY = ['crewtakAws']
 const AWS_REFRESH_MS = 60 * 1000
@@ -47,13 +40,17 @@ export const fetchAwsEvents = async () => {
   }))
 }
 
-export const createAwsEvent = async ({ door, start, end }) => {
+// Saves one or more rows from the add form ({ door, start, end } each)
+// together: if any row is refused, none are saved.
+export const createAwsEvents = async rows => {
   const resp = await apiClient.post(
     '/crewtak/aws',
     JSON.stringify({
-      door,
-      startAt: start.toISOString(),
-      endAt: end.toISOString(),
+      events: rows.map(({ door, end, start }) => ({
+        door,
+        startAt: start.toISOString(),
+        endAt: end.toISOString(),
+      })),
     }),
   )
   if (!resp.ok) throw new Error(await errorFrom(resp, 'Could not save'))
@@ -72,6 +69,71 @@ export const useAwsEvents = () =>
     queryFn: fetchAwsEvents,
     refetchInterval: AWS_REFRESH_MS,
   })
+
+// --- AWS settings: doors list and the earliest-start / latest-end window ---
+
+export const AWS_SETTINGS_QUERY_KEY = ['crewtakAwsSettings']
+
+const settingsCall = async (method, path, body, fallback) => {
+  const url = `/crewtak/aws-settings${path}`
+  const payload = body === undefined ? undefined : JSON.stringify(body)
+  const resp =
+    method === 'get'
+      ? await apiClient.get(url)
+      : await apiClient[method](url, payload)
+  if (!resp.ok) throw new Error(await errorFrom(resp, fallback))
+  return resp.json()
+}
+
+// { doors: [{ key, label, position, removed }], earliestStart, latestEnd,
+//   canEditSettings }
+export const fetchAwsSettings = () =>
+  settingsCall('get', '', undefined, 'Could not load AWS settings')
+
+export const useAwsSettings = () =>
+  useQuery({
+    queryKey: AWS_SETTINGS_QUERY_KEY,
+    queryFn: fetchAwsSettings,
+    refetchInterval: 5 * 60 * 1000,
+  })
+
+// Names doors from the crew's list (falls back to the starting names while
+// it loads, then to the key).
+export const useDoorLabel = () => {
+  const { data } = useAwsSettings()
+  const doors = data?.doors
+  return key => doorLabel(key, doors)
+}
+
+export const saveAwsWindow = ({ earliestStart, latestEnd }) =>
+  settingsCall(
+    'put',
+    '',
+    { earliestStart, latestEnd },
+    'Could not save the times',
+  )
+
+export const addAwsDoor = label =>
+  settingsCall('post', '/doors', { label }, 'Could not add the door')
+
+export const renameAwsDoor = ({ key, label }) =>
+  settingsCall(
+    'put',
+    `/doors/${encodeURIComponent(key)}`,
+    { label },
+    'Could not rename the door',
+  )
+
+export const removeAwsDoor = key =>
+  settingsCall(
+    'delete',
+    `/doors/${encodeURIComponent(key)}`,
+    undefined,
+    'Could not remove the door',
+  )
+
+export const reorderAwsDoors = keys =>
+  settingsCall('post', '/doors/order', { keys }, 'Could not save the order')
 
 // Station-style 24-hour time: 1615.
 export const fmtAwsTime = date => moment(date).format('HHmm')
@@ -101,14 +163,4 @@ export const eventsInTour = (events, bounds) => {
   return (events || [])
     .filter(e => e.end > bounds.start && e.start < bounds.end)
     .map(e => ({ ...e, shiftDay: e.start >= day2 ? 2 : 1 }))
-}
-
-// "1615" or "16:15" → { h, m }, or null if it isn't a valid 24-hour time.
-export const parseHHMM = text => {
-  const t = (text || '').trim().replace(':', '')
-  if (!/^\d{3,4}$/.test(t)) return null
-  const h = Number(t.slice(0, -2))
-  const m = Number(t.slice(-2))
-  if (h > 23 || m > 59) return null
-  return { h, m }
 }
