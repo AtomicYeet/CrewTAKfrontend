@@ -9,6 +9,8 @@ import { otEntryRequest } from './forceListRules'
 
 export const FORCE_LIST_KEY = ['crewtakForceList']
 export const OT_LOG_KEY = ['crewtakOtLog']
+export const TOP_LOG_KEY = ['crewtakForceTopLog']
+export const SCHEDULE_SETTINGS_KEY = ['crewtakScheduleSettings']
 
 const errorFrom = async (resp, fallback) => {
   try {
@@ -65,6 +67,39 @@ export const clearTestData = async () => {
     throw new Error(await errorFrom(resp, 'Could not clear test data'))
   return resp.json()
 }
+
+// { res: [{ id, year, userId, name, minutes, prevName, prevMinutes,
+//   changedAt, emailStatus }], year, canManage } — newest first.
+export const fetchTopLog = async year => {
+  const resp = await apiClient.get(
+    `/crewtak/schedule/top-log${year ? `?year=${year}` : ''}`,
+  )
+  if (!resp.ok)
+    throw new Error(await errorFrom(resp, 'Could not load the #1 log'))
+  return resp.json()
+}
+
+// { emailTop, emailReady, canEdit }
+export const fetchScheduleSettings = () =>
+  getJson('/crewtak/schedule/settings', 'Could not load Schedule settings')
+
+export const saveScheduleSettings = async settings => {
+  const resp = await apiClient.put(
+    '/crewtak/schedule/settings',
+    JSON.stringify(settings),
+  )
+  if (!resp.ok) throw new Error(await errorFrom(resp, 'Could not save'))
+  return (await resp.json()).res
+}
+
+export const useTopLog = year =>
+  useQuery({
+    queryKey: [...TOP_LOG_KEY, year || 'current'],
+    queryFn: () => fetchTopLog(year),
+  })
+
+export const useScheduleSettings = () =>
+  useQuery({ queryKey: SCHEDULE_SETTINGS_KEY, queryFn: fetchScheduleSettings })
 
 export const useForceList = date =>
   useQuery({

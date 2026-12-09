@@ -119,3 +119,30 @@ test('breakdown skips zero parts', () => {
   )
   assert.equal(breakdown({}), '')
 })
+
+test('#1 log: email status labels', async () => {
+  const { topEmailInfo } = await import('../src/crewtak/forceListRules.js')
+  assert.equal(topEmailInfo(''), null)
+  assert.equal(topEmailInfo(undefined), null)
+  assert.equal(topEmailInfo('sent').label, 'Emailed')
+  assert.equal(topEmailInfo('off').label, 'Email off')
+  assert.equal(topEmailInfo('no email').label, 'No email on file')
+  assert.equal(topEmailInfo('first entry').label, 'Starting point')
+  assert.equal(topEmailInfo('failed: dial tcp').color, 'danger')
+  assert.equal(
+    topEmailInfo('not sent: the server has no email settings').label,
+    'Not emailed: no server email settings',
+  )
+})
+
+test('#1 log: change text and time', async () => {
+  const { topChangeText, formatChangedAt } =
+    await import('../src/crewtak/forceListRules.js')
+  assert.equal(topChangeText({ name: 'Amy' }), '')
+  assert.equal(
+    topChangeText({ name: 'Bob', prevName: 'Amy', prevMinutes: 750 }),
+    'after Amy (12.5 h)',
+  )
+  assert.equal(formatChangedAt('nope'), '')
+  assert.match(formatChangedAt('2026-12-09T14:17:00Z'), /Dec 9/)
+})

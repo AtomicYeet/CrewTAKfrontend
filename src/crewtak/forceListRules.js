@@ -136,3 +136,41 @@ export const breakdown = row => {
   if (row?.holdMinutes) parts.push(`Hold ${formatHours(row.holdMinutes)}`)
   return parts.join(' · ')
 }
+
+// --- #1 log (Force list #1 changes; backend internal/crewtak/schedule/top.go)
+
+// "Tue, Dec 9, 8:17 AM" in the viewer's time zone.
+export const formatChangedAt = value => {
+  const d = new Date(value)
+  if (Number.isNaN(d.getTime())) return ''
+  return d.toLocaleString('en-US', {
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    month: 'short',
+    weekday: 'short',
+  })
+}
+
+// What happened to the "you're now #1" email for a log row (managers only;
+// crew get an empty status). Returns { label, color } or null.
+export const topEmailInfo = status => {
+  const s = String(status || '')
+  if (!s) return null
+  if (s === 'sent') return { color: 'success', label: 'Emailed' }
+  if (s === 'sending') return { color: 'neutral', label: 'Emailing…' }
+  if (s === 'off') return { color: 'neutral', label: 'Email off' }
+  if (s === 'no email') return { color: 'warning', label: 'No email on file' }
+  if (s === 'first entry') return { color: 'neutral', label: 'Starting point' }
+  if (s.startsWith('failed')) return { color: 'danger', label: 'Email failed' }
+  if (s.startsWith('not sent'))
+    return { color: 'warning', label: 'Not emailed: no server email settings' }
+  return { color: 'neutral', label: s }
+}
+
+// "after Amy (12 h)": who was #1 before and their hours at the change ("" for
+// the very first row).
+export const topChangeText = row => {
+  if (!row?.prevName) return ''
+  return `after ${row.prevName} (${formatHours(row.prevMinutes)} h)`
+}

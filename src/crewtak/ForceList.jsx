@@ -2,6 +2,7 @@ import {
   Add,
   DeleteOutline,
   GavelOutlined,
+  HistoryOutlined,
   ScienceOutlined,
 } from '@mui/icons-material'
 import {
@@ -18,6 +19,7 @@ import {
   Select,
   Sheet,
   Stack,
+  Switch,
   Typography,
 } from '@mui/joy'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -32,22 +34,30 @@ import {
   OT_FORM_KINDS,
   breakdown,
   classifyHoldover,
+  formatChangedAt,
   formatDay,
   formatHours,
   isoDay,
   otEntryError,
   otKindInfo,
   tomorrowIso,
+  topChangeText,
+  topEmailInfo,
 } from './forceListRules'
 import {
   FORCE_LIST_KEY,
   OT_LOG_KEY,
+  SCHEDULE_SETTINGS_KEY,
+  TOP_LOG_KEY,
   clearTestData,
   deleteOtEntry,
   loadTestData,
   saveOtEntry,
+  saveScheduleSettings,
   useForceList,
   useOtLog,
+  useScheduleSettings,
+  useTopLog,
 } from './forceListApi'
 
 // Force list (Schedule module). Ranked by this year's OT hours, least at the
@@ -62,6 +72,7 @@ const useInvalidate = () => {
   return () => {
     queryClient.invalidateQueries({ queryKey: FORCE_LIST_KEY })
     queryClient.invalidateQueries({ queryKey: OT_LOG_KEY })
+    queryClient.invalidateQueries({ queryKey: TOP_LOG_KEY })
   }
 }
 
@@ -365,14 +376,147 @@ OtRow.propTypes = {
   onDelete: PropTypes.func.isRequired,
 }
 
+// The "email the new #1" switch (admins and managers). Off by default.
+const TopEmailSwitch = () => {
+  const queryClient = useQueryClient()
+  const { data: settings } = useScheduleSettings()
+  const [error, setError] = useState(null)
+  const save = useMutation({
+    mutationFn: saveScheduleSettings,
+    onSuccess: res => {
+      setError(null)
+      queryClient.setQueryData(SCHEDULE_SETTINGS_KEY, res)
+    },
+    onError: err => setError(err.message),
+  })
+  if (!settings?.canEdit) return null
+  const on = Boolean(settings.emailTop)
+  return (
+    <Box
+      data-testid='top-email'
+      sx={{
+        borderBottom: '1px solid',
+        borderColor: 'divider',
+        px: { xs: 1.5, sm: 2 },
+        py: 1.25,
+      }}
+    >
+      <Typography
+        component='label'
+        level='title-sm'
+        startDecorator={
+          <Switch
+            checked={on}
+            disabled={save.isPending}
+            onChange={e => save.mutate({ emailTop: e.target.checked })}
+            slotProps={{
+              input: {
+                'aria-label': 'Email the new #1',
+                'data-testid': 'top-email-switch',
+              },
+            }}
+            sx={{ mr: 1 }}
+          />
+        }
+      >
+        Email the new #1
+      </Typography>
+      <Typography level='body-xs' textColor='text.tertiary' sx={{ mt: 0.5 }}>
+        {on
+          ? 'Whoever becomes #1 gets one email at the address set for them in Crew Users.'
+          : 'Off: nobody is emailed. Changes are still logged below.'}
+        {on && !settings.emailReady
+          ? ' The server has no email settings yet, so nothing will actually be sent.'
+          : ''}
+      </Typography>
+      {error && (
+        <Typography level='body-xs' color='danger' sx={{ mt: 0.5 }}>
+          {error}
+        </Typography>
+      )}
+    </Box>
+  )
+}
+
+// Who was #1 on the force list and when (like Todd's Force History tab).
+const TopLog = ({ rows }) => (
+  <Sheet
+    variant='outlined'
+    data-testid='top-log'
+    sx={{ borderRadius: 'lg', mt: 1, overflow: 'hidden' }}
+  >
+    <TopEmailSwitch />
+    {rows.length === 0 ? (
+      <Typography
+        level='body-sm'
+        textColor='text.tertiary'
+        sx={{ px: 2, py: 3, textAlign: 'center' }}
+      >
+        No changes logged yet this year.
+      </Typography>
+    ) : (
+      rows.map((r, i) => {
+        const email = topEmailInfo(r.emailStatus)
+        const change = topChangeText(r)
+        return (
+          <Box key={r.id}>
+            {i > 0 && <Divider />}
+            <Box
+              data-testid='top-row'
+              sx={{
+                alignItems: 'center',
+                display: 'flex',
+                gap: 1,
+                px: { xs: 1.5, sm: 2 },
+                py: 1,
+              }}
+            >
+              <Box sx={{ flex: 1, minWidth: 0 }}>
+                <Stack direction='row' spacing={1} alignItems='center'>
+                  <Typography level='title-sm' noWrap>
+                    #1 {r.name}
+                  </Typography>
+                  {email && (
+                    <Chip size='sm' variant='soft' color={email.color}>
+                      {email.label}
+                    </Chip>
+                  )}
+                </Stack>
+                <Typography level='body-xs' textColor='text.tertiary' noWrap>
+                  {formatChangedAt(r.changedAt)}
+                  {change ? ` · ${change}` : ''}
+                </Typography>
+              </Box>
+              <Typography
+                level='title-sm'
+                sx={{
+                  fontVariantNumeric: 'tabular-nums',
+                  whiteSpace: 'nowrap',
+                }}
+              >
+                {formatHours(r.minutes)} h
+              </Typography>
+            </Box>
+          </Box>
+        )
+      })
+    )}
+  </Sheet>
+)
+
+TopLog.propTypes = { rows: PropTypes.array.isRequired }
+
 const ForceList = () => {
   const invalidate = useInvalidate()
   const [date, setDate] = useState(tomorrowIso())
   const [adding, setAdding] = useState(false)
   const [showLog, setShowLog] = useState(false)
+  const [showTop, setShowTop] = useState(false)
   const [actionError, setActionError] = useState(null)
   const { data, isLoading, error } = useForceList(date)
   const { data: log = [] } = useOtLog(data?.year)
+  const { data: topData } = useTopLog(data?.year)
+  const topRows = topData?.res || []
   const { data: membersData } = useCircleMembers()
 
   const canManage = Boolean(data?.canManage)
@@ -559,6 +703,15 @@ const ForceList = () => {
         >
           {showLog ? 'Hide OT log' : `Show OT log (${log.length})`}
         </Button>
+        <Button
+          size='sm'
+          variant='plain'
+          data-testid='top-log-toggle'
+          startDecorator={<HistoryOutlined />}
+          onClick={() => setShowTop(s => !s)}
+        >
+          {showTop ? 'Hide #1 log' : `Show #1 log (${topRows.length})`}
+        </Button>
         {canManage && !(data?.testEntries > 0) && (
           <Button
             size='sm'
@@ -572,6 +725,8 @@ const ForceList = () => {
           </Button>
         )}
       </Stack>
+
+      {showTop && <TopLog rows={topRows} />}
 
       {showLog && (
         <Sheet
