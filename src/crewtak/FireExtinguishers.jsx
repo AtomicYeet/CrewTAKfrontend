@@ -126,8 +126,9 @@ const AreaRow = ({ area, month, onError, readOnly }) => {
       data-testid={`extinguisher-${area.key}`}
       sx={{
         alignItems: 'center',
-        borderColor: 'divider',
         borderTop: '1px solid',
+        // After borderTop, which would reset it.
+        borderTopColor: 'divider',
         display: 'flex',
         flexWrap: 'wrap',
         gap: 1,
@@ -136,7 +137,7 @@ const AreaRow = ({ area, month, onError, readOnly }) => {
       }}
     >
       <StatusIcon sx={{ color: iconColor }} />
-      <Box sx={{ flex: '1 1 160px', minWidth: 0 }}>
+      <Box sx={{ flex: '1 1 120px', minWidth: 0 }}>
         <Typography
           level='title-md'
           sx={

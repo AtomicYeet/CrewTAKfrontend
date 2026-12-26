@@ -1435,6 +1435,10 @@ const WallDisplay = () => {
   const shift = shiftAt(now)
   const shiftDay = shiftDayAt(now)
   const bounds = shiftBoundsAt(now)
+  // Fire Extinguishers moves to the other column when Roads is up, so a long
+  // list isn't pushed off the bottom.
+  const { data: roadAlerts } = useRoadAlerts()
+  const roadsShown = Boolean(roadsToShow(roadAlerts))
 
   const membersById = useMemo(() => {
     const map = new Map()
@@ -1746,7 +1750,7 @@ const WallDisplay = () => {
               }
             />
             <RoadsPanel now={now} />
-            <ExtinguishersPanel shift={shift} />
+            {!roadsShown && <ExtinguishersPanel shift={shift} />}
           </Box>
           <Box
             sx={{
@@ -1758,6 +1762,7 @@ const WallDisplay = () => {
           >
             <AwsPanel bounds={bounds} now={now} shiftDay={shiftDay} />
             <GarbagePanel bounds={bounds} now={now} shiftDay={shiftDay} />
+            {roadsShown && <ExtinguishersPanel shift={shift} />}
           </Box>
         </Box>
       )}
