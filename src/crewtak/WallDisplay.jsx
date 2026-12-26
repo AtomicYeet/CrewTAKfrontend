@@ -1558,6 +1558,7 @@ const WallDisplay = () => {
         <Box
           sx={{
             alignContent: 'start',
+            alignItems: 'start',
             display: 'grid',
             gap: 'clamp(10px, 1.2vw, 20px)',
             gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))' },

@@ -54,6 +54,7 @@ test('status and undo', () => {
   assert.equal(garbageStatus(a, at(26, 20)), 'done')
   assert.equal(canUndo(a, at(26, 21), 4), false)
   const tapped = { ...a, done: at(26, 17), tapped: true }
+  assert.equal(garbageStatus(tapped, at(26, 16, 59)), 'done')
   assert.equal(canUndo(tapped, at(26, 18), 4), true)
   assert.equal(canUndo(tapped, at(26, 20), 4), false)
 })

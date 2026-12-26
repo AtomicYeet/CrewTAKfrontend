@@ -16,7 +16,6 @@ import {
   LibraryBooksOutlined,
   ListAlt,
   Logout,
-  ManageHistory,
   MapOutlined,
   MeetingRoomOutlined,
   MenuOpenRounded,
@@ -29,6 +28,7 @@ import {
   Toll,
   TvOutlined,
   Widgets,
+  WorkHistoryOutlined,
 } from '@mui/icons-material'
 import {
   Box,
@@ -237,7 +237,7 @@ const NavBar = () => {
     {
       to: '/history',
       label: 'Shift History',
-      icon: <ManageHistory />,
+      icon: <WorkHistoryOutlined />,
     },
     {
       to: '/training',

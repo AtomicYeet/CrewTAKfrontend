@@ -72,7 +72,8 @@ export const arrivalError = (row, n = null) => {
 // 'done' (tapped, or its time to cross itself out has passed), 'active'
 // (landed, not done) or 'upcoming'.
 export const garbageStatus = (arrival, now) => {
-  if (arrival.done <= now) return 'done'
+  // A tap counts at once, even if this page's clock is a little behind.
+  if (arrival.tapped || arrival.done <= now) return 'done'
   if (arrival.arrival <= now) return 'active'
   return 'upcoming'
 }

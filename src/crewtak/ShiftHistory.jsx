@@ -232,8 +232,8 @@ const ShiftCard = ({ record }) => {
         <Box
           data-testid='history-details'
           sx={{
-            borderColor: 'divider',
             borderTop: '1px solid',
+            borderTopColor: 'divider',
             columnGap: 4,
             display: 'grid',
             gridTemplateColumns: { md: '1fr 1fr', xs: '1fr' },

@@ -155,10 +155,10 @@ const ArrivalFields = ({
           display: 'grid',
           gap: 1.5,
           gridTemplateColumns: {
-            md: `160px 90px minmax(0, 1fr) minmax(0, 1.4fr)${
+            md: `160px 90px minmax(0, 1fr) minmax(0, 1fr)${
               withFile ? ' auto 36px' : ''
             }`,
-            xs: '1fr 1fr',
+            xs: 'repeat(2, minmax(0, 1fr))',
           },
         }}
       >
@@ -532,7 +532,7 @@ const ArrivalLine = ({
             variant='soft'
             onClick={() => done.mutate({ done: true, id: arrival.id })}
           >
-            Done
+            Mark done
           </Button>
         )}
         {struck && canUndo(arrival, now, doneAfterHours) && (
@@ -632,7 +632,7 @@ const SettingsDialog = ({ current, onClose }) => {
               }}
             />
             <FormHelperText>
-              {error || 'Tapping Done crosses it out sooner.'}
+              {error || 'Marking it done crosses it out sooner.'}
             </FormHelperText>
           </FormControl>
         </DialogContent>
@@ -822,7 +822,7 @@ const RegulatedGarbage = () => {
       )}
 
       <Typography level='body-xs' sx={{ color: 'text.tertiary' }}>
-        Tap Done when it’s handled. Otherwise it’s crossed out{' '}
+        Mark it done when it’s handled. Otherwise it’s crossed out{' '}
         {hours(doneAfterHours)} after arrival. Finished shifts move to Shift
         History.
       </Typography>
