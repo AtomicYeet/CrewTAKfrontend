@@ -47,7 +47,7 @@ const call = async (method, path, body) => {
   return data.res || []
 }
 
-// Every change returns the whole list.
+// Every change to the keys returns the whole list.
 const useChange = (fn, onDone) => {
   const queryClient = useQueryClient()
   return useMutation({
@@ -162,6 +162,93 @@ KeyForm.propTypes = {
   onClose: PropTypes.func.isRequired,
 }
 
+// Asks the server to try the saved key. Only services the server knows how to
+// test have this (backend check.go).
+const useKeyTest = id =>
+  useMutation({ mutationFn: () => call('post', `/${id}/test`) })
+
+const KeyRow = ({ entry, onDelete, onEdit }) => {
+  const test = useKeyTest(entry.id)
+  const connected = test.data?.ok === true
+  const message = test.isPending
+    ? null
+    : test.error?.message || test.data?.message
+  return (
+    <Box
+      data-testid={`api-key-${entry.id}`}
+      sx={{
+        alignItems: 'center',
+        borderBottom: '1px solid',
+        borderColor: 'divider',
+        display: 'flex',
+        gap: 1,
+        px: 2,
+        py: 1.25,
+        '&:last-of-type': { borderBottom: 'none' },
+      }}
+    >
+      <Box sx={{ flex: 1, minWidth: 0 }}>
+        <Typography level='title-md' sx={{ overflowWrap: 'anywhere' }}>
+          {entry.domain}
+        </Typography>
+        <Typography level='body-sm' sx={{ fontFamily: 'code' }}>
+          {maskedKey(entry.ending)}
+        </Typography>
+        {entry.note && (
+          <Typography level='body-sm' sx={{ overflowWrap: 'anywhere' }}>
+            {entry.note}
+          </Typography>
+        )}
+        <Typography level='body-xs' sx={{ color: 'text.tertiary' }}>
+          Saved {moment(entry.updatedAt).format('MMM D, YYYY')}
+          {entry.updatedByName ? ` by ${entry.updatedByName}` : ''}
+        </Typography>
+        {message && (
+          <Typography
+            color={connected ? 'success' : 'danger'}
+            data-testid='key-test-result'
+            level='body-sm'
+            role='status'
+            sx={{ mt: 0.5 }}
+          >
+            {message}
+          </Typography>
+        )}
+      </Box>
+      {entry.testable && (
+        <Button
+          aria-label={`Test ${entry.domain}`}
+          loading={test.isPending}
+          size='sm'
+          variant='outlined'
+          onClick={() => test.mutate()}
+        >
+          Test
+        </Button>
+      )}
+      <IconButton
+        aria-label={`Edit ${entry.domain}`}
+        size='sm'
+        variant='plain'
+        onClick={onEdit}
+      >
+        <EditOutlined />
+      </IconButton>
+      <ConfirmDelete
+        label={`Delete ${entry.domain}`}
+        testId='api-key-confirm-delete'
+        onConfirm={onDelete}
+      />
+    </Box>
+  )
+}
+
+KeyRow.propTypes = {
+  entry: PropTypes.object.isRequired,
+  onDelete: PropTypes.func.isRequired,
+  onEdit: PropTypes.func.isRequired,
+}
+
 const APIKeys = () => {
   const {
     data: keys,
@@ -180,7 +267,7 @@ const APIKeys = () => {
       <Typography level='body-md' sx={{ mb: 3, mt: -2 }}>
         Keys for outside services CrewTAK connects to. Only admins can see this
         page. The Live Map’s traffic cameras and the wall display’s Roads panel
-        use the key for 511wi.gov.
+        use the key for 511wi.gov. Test checks that a saved key is accepted.
       </Typography>
       {(error || remove.error) && (
         <Typography
@@ -211,57 +298,12 @@ const APIKeys = () => {
             editing === k.id ? (
               <KeyForm key={k.id} entry={k} onClose={() => setEditing(null)} />
             ) : (
-              <Box
+              <KeyRow
                 key={k.id}
-                data-testid={`api-key-${k.id}`}
-                sx={{
-                  alignItems: 'center',
-                  borderBottom: '1px solid',
-                  borderColor: 'divider',
-                  display: 'flex',
-                  gap: 1,
-                  px: 2,
-                  py: 1.25,
-                  '&:last-of-type': { borderBottom: 'none' },
-                }}
-              >
-                <Box sx={{ flex: 1, minWidth: 0 }}>
-                  <Typography
-                    level='title-md'
-                    sx={{ overflowWrap: 'anywhere' }}
-                  >
-                    {k.domain}
-                  </Typography>
-                  <Typography level='body-sm' sx={{ fontFamily: 'code' }}>
-                    {maskedKey(k.ending)}
-                  </Typography>
-                  {k.note && (
-                    <Typography
-                      level='body-sm'
-                      sx={{ overflowWrap: 'anywhere' }}
-                    >
-                      {k.note}
-                    </Typography>
-                  )}
-                  <Typography level='body-xs' sx={{ color: 'text.tertiary' }}>
-                    Saved {moment(k.updatedAt).format('MMM D, YYYY')}
-                    {k.updatedByName ? ` by ${k.updatedByName}` : ''}
-                  </Typography>
-                </Box>
-                <IconButton
-                  aria-label={`Edit ${k.domain}`}
-                  size='sm'
-                  variant='plain'
-                  onClick={() => setEditing(k.id)}
-                >
-                  <EditOutlined />
-                </IconButton>
-                <ConfirmDelete
-                  label={`Delete ${k.domain}`}
-                  testId='api-key-confirm-delete'
-                  onConfirm={() => remove.mutate(k.id)}
-                />
-              </Box>
+                entry={k}
+                onDelete={() => remove.mutate(k.id)}
+                onEdit={() => setEditing(k.id)}
+              />
             ),
           )}
           {!keys?.length && (
