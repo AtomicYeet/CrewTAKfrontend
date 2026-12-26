@@ -25,7 +25,7 @@ export const ModuleHeader = ({ title, wip = true, actions, sx }) => (
 )
 
 // Shared "work in progress" page for CrewTAK modules that are on the side nav
-// but not built yet (Live Map, Fire Extinguishers, Pass-On Log).
+// but not built yet (e.g. Pass-On Log).
 const ModulePlaceholder = ({ title, icon: Icon, message, children }) => (
   <Container maxWidth='md' sx={{ py: 3 }}>
     <ModuleHeader title={title} />
