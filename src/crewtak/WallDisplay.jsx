@@ -3,6 +3,7 @@ import {
   Air,
   Cloud,
   Dehaze,
+  DeleteSweep,
   FilterDrama,
   FlashOn,
   HomeRounded,
@@ -35,8 +36,11 @@ import {
   useDoorLabel,
 } from './aws'
 import { ACCENT, BRAND_BLUE } from './brand'
+import { useGarbage } from './garbageApi'
+import { garbageStatus, groupArrivals } from './garbageRules'
 import MoonPhase from './MoonPhase'
 import { useShiftPicker } from './ShiftPicker'
+import { shiftAt, shiftBoundsAt, shiftDayAt } from './shifts'
 import {
   COMPANIES,
   dinnerNoteSlot,
@@ -52,7 +56,6 @@ import {
   tourAt,
   watchStatus,
 } from './shiftSlots'
-import { shiftAt, shiftBoundsAt, shiftDayAt } from './shifts'
 import {
   conditionKind,
   STATION,
@@ -65,7 +68,8 @@ import {
 // crews check them off on their own phones so the log shows who did what.
 // Phones, watch times, rigs and dinner can be changed right here by tapping a
 // row; the picks are the same ones Shift Info (/shift) shows and saves. AWS
-// events are read-only here; they're added and deleted on the AWS page (/aws).
+// events and Regulated Garbage are read-only here; they have their own pages
+// (/aws, /garbage).
 
 const REFRESH_MS = 60 * 1000
 const CLOCK_MS = 15 * 1000
@@ -1036,15 +1040,16 @@ DinnerPanel.propTypes = {
   slots: PropTypes.object.isRequired,
 }
 
-// AWS events in this 48-hour tour, read-only (added and deleted on the AWS
-// page). Finished ones are struck through; the running one is highlighted.
-// Events for other crews' tours don't show until that tour starts.
-const AwsLine = ({ event, label, now }) => {
-  const status = awsStatus(event, now)
+// One line of an events panel (AWS, Regulated Garbage): title | time | extra.
+// Finished ones are struck through; the running one is highlighted.
+const EventLine = ({ extra, status, testId, time, title }) => {
   const done = status === 'done'
-  const active = status === 'active'
   const cell = {
-    color: done ? 'rgba(255,255,255,0.35)' : active ? ACCENT : '#fff',
+    color: done
+      ? 'rgba(255,255,255,0.35)'
+      : status === 'active'
+        ? ACCENT
+        : '#fff',
     fontVariantNumeric: 'tabular-nums',
     lineHeight: 1.3,
     textDecoration: done ? 'line-through' : 'none',
@@ -1052,11 +1057,7 @@ const AwsLine = ({ event, label, now }) => {
     whiteSpace: 'nowrap',
   }
   return (
-    <Box
-      data-testid={`display-aws-${event.id}`}
-      data-status={status}
-      sx={{ display: 'contents' }}
-    >
+    <Box data-testid={testId} data-status={status} sx={{ display: 'contents' }}>
       <Typography
         sx={{
           ...cell,
@@ -1066,10 +1067,10 @@ const AwsLine = ({ event, label, now }) => {
           textOverflow: 'ellipsis',
         }}
       >
-        {label(event.door)}
+        {title}
       </Typography>
       <Typography sx={{ ...cell, fontSize: VALUE_FONT, fontWeight: 700 }}>
-        {fmtAwsTime(event.start)}–{fmtAwsTime(event.end)}
+        {time}
       </Typography>
       <Typography
         sx={{
@@ -1080,9 +1081,33 @@ const AwsLine = ({ event, label, now }) => {
           textAlign: 'right',
         }}
       >
-        {active ? 'NOW' : fmtDuration(event.end - event.start)}
+        {extra}
       </Typography>
     </Box>
+  )
+}
+
+EventLine.propTypes = {
+  extra: PropTypes.string,
+  status: PropTypes.string.isRequired,
+  testId: PropTypes.string.isRequired,
+  time: PropTypes.string.isRequired,
+  title: PropTypes.string.isRequired,
+}
+
+// AWS events in this 48-hour tour, read-only (added and deleted on the AWS
+// page). Finished ones are struck through; the running one is highlighted.
+// Events for other crews' tours don't show until that tour starts.
+const AwsLine = ({ event, label, now }) => {
+  const status = awsStatus(event, now)
+  return (
+    <EventLine
+      status={status}
+      testId={`display-aws-${event.id}`}
+      time={`${fmtAwsTime(event.start)}–${fmtAwsTime(event.end)}`}
+      title={label(event.door)}
+      extra={status === 'active' ? 'NOW' : fmtDuration(event.end - event.start)}
+    />
   )
 }
 
@@ -1092,33 +1117,14 @@ AwsLine.propTypes = {
   now: PropTypes.instanceOf(Date).isRequired,
 }
 
-const AwsPanel = ({ bounds, now, shiftDay }) => {
-  const { data: events, isError } = useAwsEvents()
-  const label = useDoorLabel()
-  const inTour = useMemo(() => eventsInTour(events, bounds), [events, bounds])
-  const remaining = inTour.filter(e => awsStatus(e, now) !== 'done').length
-
-  const noneLine = (
-    <Typography
-      data-testid='display-aws-none'
-      sx={{
-        color: MUTED,
-        fontSize: VALUE_FONT,
-        fontWeight: 700,
-        mt: inTour.length ? 1 : 0,
-        textAlign: 'center',
-      }}
-    >
-      {isError && !events ? 'AWS unavailable' : 'No Events this shift'}
-    </Typography>
-  )
-
+// A panel of this shift's events in two columns, Day 1 | Day 2. `none` is
+// the line shown when there's nothing left.
+const EventsPanel = ({ days, icon, none, shiftDay, testId, title }) => {
+  const any = days.some(lines => lines.length > 0)
   return (
-    <Box data-testid='display-aws' sx={{ ...panelSx, flexDirection: 'column' }}>
-      <PanelTitle icon={<MeetingRoom sx={{ fontSize: '1.1em' }} />}>
-        AWS
-      </PanelTitle>
-      {inTour.length > 0 && (
+    <Box data-testid={testId} sx={{ ...panelSx, flexDirection: 'column' }}>
+      <PanelTitle icon={icon}>{title}</PanelTitle>
+      {any && (
         <Box
           sx={{
             display: 'grid',
@@ -1126,55 +1132,97 @@ const AwsPanel = ({ bounds, now, shiftDay }) => {
             gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
           }}
         >
-          {SHIFT_DAYS.map(day => {
-            const list = inTour.filter(e => e.shiftDay === day)
-            return (
-              <Box key={day} sx={{ minWidth: 0 }}>
-                <Typography
+          {SHIFT_DAYS.map((day, i) => (
+            <Box key={day} sx={{ minWidth: 0 }}>
+              <Typography
+                sx={{
+                  color: day === shiftDay ? '#fff' : MUTED,
+                  fontSize: 'clamp(0.65rem, 0.8vw, 0.9rem)',
+                  fontWeight: 700,
+                  letterSpacing: '0.1em',
+                  mb: 0.25,
+                  textAlign: 'center',
+                  textTransform: 'uppercase',
+                }}
+              >
+                Day {day}
+              </Typography>
+              {days[i].length ? (
+                <Box
                   sx={{
-                    color: day === shiftDay ? '#fff' : MUTED,
-                    fontSize: 'clamp(0.65rem, 0.8vw, 0.9rem)',
-                    fontWeight: 700,
-                    letterSpacing: '0.1em',
-                    mb: 0.25,
-                    textAlign: 'center',
-                    textTransform: 'uppercase',
+                    columnGap: 'clamp(8px, 1vw, 16px)',
+                    display: 'grid',
+                    gridTemplateColumns: 'minmax(0, auto) auto auto',
+                    justifyContent: 'center',
+                    rowGap: 0.25,
                   }}
                 >
-                  Day {day}
+                  {days[i]}
+                </Box>
+              ) : (
+                <Typography
+                  sx={{
+                    color: 'rgba(255,255,255,0.3)',
+                    fontWeight: 700,
+                    textAlign: 'center',
+                  }}
+                >
+                  —
                 </Typography>
-                {list.length ? (
-                  <Box
-                    sx={{
-                      columnGap: 'clamp(8px, 1vw, 16px)',
-                      display: 'grid',
-                      gridTemplateColumns: 'minmax(0, auto) auto auto',
-                      justifyContent: 'center',
-                      rowGap: 0.25,
-                    }}
-                  >
-                    {list.map(e => (
-                      <AwsLine key={e.id} event={e} label={label} now={now} />
-                    ))}
-                  </Box>
-                ) : (
-                  <Typography
-                    sx={{
-                      color: 'rgba(255,255,255,0.3)',
-                      fontWeight: 700,
-                      textAlign: 'center',
-                    }}
-                  >
-                    —
-                  </Typography>
-                )}
-              </Box>
-            )
-          })}
+              )}
+            </Box>
+          ))}
         </Box>
       )}
-      {remaining === 0 && noneLine}
+      {none && (
+        <Typography
+          data-testid={`${testId}-none`}
+          sx={{
+            color: MUTED,
+            fontSize: VALUE_FONT,
+            fontWeight: 700,
+            mt: any ? 1 : 0,
+            textAlign: 'center',
+          }}
+        >
+          {none}
+        </Typography>
+      )}
     </Box>
+  )
+}
+
+EventsPanel.propTypes = {
+  days: PropTypes.array.isRequired,
+  icon: PropTypes.node,
+  none: PropTypes.string,
+  shiftDay: PropTypes.number,
+  testId: PropTypes.string.isRequired,
+  title: PropTypes.string.isRequired,
+}
+
+const AwsPanel = ({ bounds, now, shiftDay }) => {
+  const { data: events, isError } = useAwsEvents()
+  const label = useDoorLabel()
+  const inTour = useMemo(() => eventsInTour(events, bounds), [events, bounds])
+  const line = e => <AwsLine key={e.id} event={e} label={label} now={now} />
+  return (
+    <EventsPanel
+      days={SHIFT_DAYS.map(day =>
+        inTour.filter(e => e.shiftDay === day).map(line),
+      )}
+      icon={<MeetingRoom sx={{ fontSize: '1.1em' }} />}
+      none={
+        inTour.some(e => awsStatus(e, now) !== 'done')
+          ? null
+          : isError && !events
+            ? 'AWS unavailable'
+            : 'No Events this shift'
+      }
+      shiftDay={shiftDay}
+      testId='display-aws'
+      title='AWS'
+    />
   )
 }
 
@@ -1186,6 +1234,45 @@ AwsPanel.propTypes = {
   now: PropTypes.instanceOf(Date).isRequired,
   shiftDay: PropTypes.number,
 }
+
+// Regulated Garbage arriving this shift, read-only. Ones still open from the
+// last shift show under Day 1 until they're done.
+const GarbagePanel = ({ bounds, now, shiftDay }) => {
+  const { data, isError } = useGarbage()
+  const { carried, days } = groupArrivals(data?.arrivals, bounds)
+  const byDay = [[...carried, ...days[0]], days[1]]
+  const line = a => {
+    const status = garbageStatus(a, now)
+    return (
+      <EventLine
+        key={a.id}
+        status={status}
+        testId={`display-garbage-${a.id}`}
+        time={fmtAwsTime(a.arrival)}
+        title={a.origin}
+        extra={status === 'active' ? 'ARRIVED' : ''}
+      />
+    )
+  }
+  return (
+    <EventsPanel
+      days={byDay.map(list => list.map(line))}
+      icon={<DeleteSweep sx={{ fontSize: '1.1em' }} />}
+      none={
+        byDay.flat().some(a => garbageStatus(a, now) !== 'done')
+          ? null
+          : isError && !data
+            ? 'Regulated Garbage unavailable'
+            : 'None this shift'
+      }
+      shiftDay={shiftDay}
+      testId='display-garbage'
+      title='Regulated Garbage'
+    />
+  )
+}
+
+GarbagePanel.propTypes = AwsPanel.propTypes
 
 const WallDisplay = () => {
   useWakeLock()
@@ -1457,7 +1544,7 @@ const WallDisplay = () => {
       </Box>
 
       {/* Task columns are switched off for now (SHOW_TASK_COLUMNS); their
-          row holds the Dinner and AWS panels instead. */}
+          row holds the Dinner, AWS and Regulated Garbage panels instead. */}
       {SHOW_TASK_COLUMNS ? (
         <TaskColumns
           bounds={bounds}
@@ -1466,8 +1553,8 @@ const WallDisplay = () => {
           shiftColor={shiftColor}
         />
       ) : (
-        // Dinner | AWS, sized to their contents; any room left below stays
-        // blank.
+        // Dinner | AWS over Regulated Garbage, sized to their contents; any
+        // room left below stays blank.
         <Box
           sx={{
             alignContent: 'start',
@@ -1496,7 +1583,17 @@ const WallDisplay = () => {
               })
             }
           />
-          <AwsPanel bounds={bounds} now={now} shiftDay={shiftDay} />
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'clamp(10px, 1.2vw, 20px)',
+              minWidth: 0,
+            }}
+          >
+            <AwsPanel bounds={bounds} now={now} shiftDay={shiftDay} />
+            <GarbagePanel bounds={bounds} now={now} shiftDay={shiftDay} />
+          </Box>
         </Box>
       )}
 

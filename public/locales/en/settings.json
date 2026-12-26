@@ -46,6 +46,10 @@
         "title": "Crew Users",
         "description": "Add crew logins, set shifts and roles, reset passwords, and remove users."
       },
+      "api-keys": {
+        "title": "API Keys",
+        "description": "Keys for outside services CrewTAK connects to. Admins only."
+      },
       "notifications": {
         "title": "Notifications",
         "description": "Configure push notifications, email alerts, and notification targets for tasks."

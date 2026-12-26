@@ -34,6 +34,7 @@ import { Link as RouterLink } from 'react-router-dom'
 
 import { apiClient } from '@/utils/ApiClient'
 
+import ConfirmDelete from './ConfirmDelete'
 import {
   absoluteLink,
   ALL_FILE_TYPES,
@@ -98,38 +99,6 @@ const byLine = v =>
     formatBytes(v.size),
     `${formatDocDate(v.uploadedAt)}${v.uploadedByName ? ` by ${v.uploadedByName}` : ''}`,
   ].join(' · ')
-
-// A trash button that needs a second tap ("Delete") within 4 seconds.
-const ConfirmDelete = ({ label, onConfirm, size = 'sm', testId }) => {
-  const [confirming, setConfirming] = useState(false)
-  useEffect(() => {
-    if (!confirming) return undefined
-    const id = setTimeout(() => setConfirming(false), 4000)
-    return () => clearTimeout(id)
-  }, [confirming])
-  return confirming ? (
-    <Button color='danger' data-testid={testId} size={size} onClick={onConfirm}>
-      Delete
-    </Button>
-  ) : (
-    <IconButton
-      aria-label={label}
-      color='danger'
-      size={size}
-      variant='plain'
-      onClick={() => setConfirming(true)}
-    >
-      <DeleteOutline />
-    </IconButton>
-  )
-}
-
-ConfirmDelete.propTypes = {
-  label: PropTypes.string.isRequired,
-  onConfirm: PropTypes.func.isRequired,
-  size: PropTypes.string,
-  testId: PropTypes.string,
-}
 
 // Hidden file input opened by a button.
 const useFilePicker = (onPick, fileTypes) => {

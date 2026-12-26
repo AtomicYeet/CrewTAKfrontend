@@ -6,6 +6,7 @@ import {
 } from 'react-router-dom'
 
 import App from '@/App'
+import APIKeys from '@/crewtak/APIKeys'
 import AWS from '@/crewtak/AWS'
 import AWSSettings from '@/crewtak/AWSSettings'
 import CompletionLog from '@/crewtak/CompletionLog'
@@ -14,10 +15,12 @@ import FireExtinguishers from '@/crewtak/FireExtinguishers'
 import IAFFUnion from '@/crewtak/IAFFUnion'
 import LiveMap from '@/crewtak/LiveMap'
 import PassOnLog from '@/crewtak/PassOnLog'
-import Resources from '@/crewtak/Resources'
+import RegulatedGarbage from '@/crewtak/RegulatedGarbage'
 import ResourceBlockPage from '@/crewtak/ResourceBlockPage'
+import Resources from '@/crewtak/Resources'
 import ResourceSettings from '@/crewtak/ResourceSettings'
 import Schedule from '@/crewtak/Schedule'
+import ShiftHistory from '@/crewtak/ShiftHistory'
 import ShiftInfo from '@/crewtak/ShiftInfo'
 import ShoppingList from '@/crewtak/ShoppingList'
 import Training from '@/crewtak/Training'
@@ -81,7 +84,7 @@ import UserPoints from '../views/User/UserPoints'
 // shortcuts and saved default views still point at /chores, so forward them
 // (keeping the rest of the path and the query string).
 const LegacyChoresRedirect = () => {
-  const { pathname, search, hash } = useLocation()
+  const { hash, pathname, search } = useLocation()
   const to = pathname.replace(/^\/(my\/)?chores/, (_m, my) =>
     my ? '/my/tasks' : '/tasks',
   )
@@ -126,6 +129,11 @@ const Router = createBrowserRouter([
           {
             path: 'subaccounts',
             element: <ChildUserSettings />,
+          },
+          {
+            // CrewTAK: keys for outside services. Admins only.
+            path: 'api-keys',
+            element: <APIKeys />,
           },
           {
             path: 'notifications',
@@ -344,6 +352,15 @@ const Router = createBrowserRouter([
         // gear on the AWS page.
         path: '/aws/settings',
         element: <AWSSettings />,
+      },
+      {
+        path: '/garbage',
+        element: <RegulatedGarbage />,
+      },
+      {
+        // Read-only record of finished shifts.
+        path: '/history',
+        element: <ShiftHistory />,
       },
       {
         path: '/training',

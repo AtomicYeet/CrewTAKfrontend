@@ -37,7 +37,7 @@ export const fetchDocuments = async category => {
   }
 }
 
-const upload = async (endpoint, formData) => {
+export const upload = async (endpoint, formData) => {
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), UPLOAD_TIMEOUT_MS)
   try {
