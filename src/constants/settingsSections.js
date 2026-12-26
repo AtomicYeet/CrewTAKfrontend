@@ -14,6 +14,7 @@ import {
   Settings,
   Storage,
   ViewSidebar,
+  VpnKey,
 } from '@mui/icons-material'
 
 import { HIDE } from '@/crewtak/features'
@@ -27,7 +28,15 @@ export const SETTINGS_SECTIONS = [
   { id: 'profile', icon: Person },
   { id: 'account', icon: AccountCircle, parentOnly: true },
   // CrewTAK: crew admins (not just the owner) manage crew logins.
-  { id: 'subaccounts', icon: FamilyRestroom, parentOnly: true, crewAdmin: true },
+  {
+    id: 'subaccounts',
+    icon: FamilyRestroom,
+    parentOnly: true,
+    crewAdmin: true,
+  },
+  // CrewTAK: keys for outside services (API Tokens below are the other way
+  // round: tokens for things that call CrewTAK).
+  { id: 'api-keys', icon: VpnKey, parentOnly: true, crewAdmin: true },
   { id: 'notifications', icon: Notifications },
   { id: 'mfa', icon: Security, parentOnly: true },
   { id: 'apitokens', icon: Api, parentOnly: true },
