@@ -60,7 +60,8 @@ import { ModuleHeader } from './ModulePlaceholder'
 import { manageNote } from './resourceBlocks'
 
 // Resources document blocks: /resources/<block key>, e.g. /resources/policies,
-// /resources/union, /resources/crash-charts. Who can open them and who can
+// /resources/crash-charts, plus Union Docs in the IAFF Union module
+// (/union/docs, see IAFFUnion.jsx). Who can open them and who can
 // upload, rename, replace (older files are kept as history) and delete is set
 // per block in Resources → Module Settings, as are the file types it takes.
 
@@ -464,7 +465,11 @@ DocumentRow.propTypes = {
   setError: PropTypes.func.isRequired,
 }
 
-const Documents = ({ category }) => {
+const Documents = ({
+  backLabel = 'Resources',
+  backTo = '/resources',
+  category,
+}) => {
   const { data, error, isLoading } = useDocuments(category)
   const block = data?.block
   const title = block?.title || ''
@@ -491,15 +496,15 @@ const Documents = ({ category }) => {
     <Container maxWidth='md' sx={{ py: 3 }}>
       <Link
         component={RouterLink}
-        to='/resources'
+        to={backTo}
         level='body-sm'
         startDecorator={<ArrowBack fontSize='small' />}
         sx={{ mb: 1 }}
       >
-        Resources
+        {backLabel}
       </Link>
       <ModuleHeader
-        title={title || (error ? 'Resources' : '…')}
+        title={title || (error ? backLabel : '…')}
         actions={
           canManage &&
           !adding && (
@@ -516,7 +521,7 @@ const Documents = ({ category }) => {
           )
         }
       />
-      {block?.hidden && (
+      {block?.hidden && backTo === '/resources' && (
         <Chip size='sm' variant='soft' color='neutral' sx={{ mb: 2 }}>
           Hidden from the Resources page
         </Chip>
@@ -593,6 +598,8 @@ const Documents = ({ category }) => {
 }
 
 Documents.propTypes = {
+  backLabel: PropTypes.string,
+  backTo: PropTypes.string,
   category: PropTypes.string.isRequired,
 }
 

@@ -18,7 +18,7 @@ import { blockPath, blockSubtitle, hubBlocks } from './resourceBlocks'
 import { useResourceBlocks } from './resourceBlocksApi'
 
 // Resources module (/resources): station reference info. Work in progress.
-// The blocks (Contacts, Policies, Union Docs, Crash Charts, and any added
+// The blocks (Contacts, Policies, Crash Charts, and any added
 // later) come from the server; admins and managers change them from the gear
 // icon → Module Settings (/resources/settings).
 const Resources = () => {

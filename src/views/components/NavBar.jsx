@@ -82,6 +82,7 @@ const NAVBAR_TITLE_KEYS = {
   '/resources': 'Resources',
   '/resources/contacts': 'Contacts',
   '/union': 'IAFF Union',
+  '/union/docs': 'Union Docs',
   '/shopping': 'Shopping List',
   '/activities': 'navigation.activities',
   '/archived': 'navigation.archived',

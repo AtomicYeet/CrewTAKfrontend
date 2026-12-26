@@ -12,7 +12,7 @@ import AWSSettings from '@/crewtak/AWSSettings'
 import CompletionLog from '@/crewtak/CompletionLog'
 import Contacts from '@/crewtak/Contacts'
 import FireExtinguishers from '@/crewtak/FireExtinguishers'
-import IAFFUnion from '@/crewtak/IAFFUnion'
+import IAFFUnion, { UnionDocs } from '@/crewtak/IAFFUnion'
 import LiveMap from '@/crewtak/LiveMap'
 import PassOnLog from '@/crewtak/PassOnLog'
 import RegulatedGarbage from '@/crewtak/RegulatedGarbage'
@@ -395,16 +395,24 @@ const Router = createBrowserRouter([
         element: <ResourceSettings />,
       },
       {
+        // Union Docs moved to the IAFF Union module; keep old links working.
+        path: '/resources/union',
+        element: <Navigate to='/union/docs' replace />,
+      },
+      {
         // Document and Passwords & PINs blocks: /resources/policies,
-        // /resources/union, /resources/crash-charts and any added in
-        // Module Settings.
+        // /resources/crash-charts and any added in Module Settings.
         path: '/resources/:blockKey',
         element: <ResourceBlockPage />,
       },
       {
-        // Union members only (the page says so to anyone else).
+        // Union members only (the pages say so to anyone else).
         path: '/union',
         element: <IAFFUnion />,
+      },
+      {
+        path: '/union/docs',
+        element: <UnionDocs />,
       },
       {
         path: '/shopping',
