@@ -6,6 +6,7 @@ import {
   Dehaze,
   DeleteSweep,
   FilterDrama,
+  FireExtinguisher,
   FlashOn,
   HomeRounded,
   LocalFireDepartment,
@@ -37,6 +38,8 @@ import {
   useDoorLabel,
 } from './aws'
 import { ACCENT, BRAND_BLUE } from './brand'
+import { areasLeft, monthLabel } from './extinguisherRules'
+import { useExtinguishers } from './extinguishersApi'
 import { useGarbage } from './garbageApi'
 import { garbageStatus, groupArrivals } from './garbageRules'
 import MoonPhase from './MoonPhase'
@@ -1379,6 +1382,50 @@ const RoadsPanel = ({ now }) => {
 
 RoadsPanel.propTypes = { now: PropTypes.instanceOf(Date).isRequired }
 
+// Areas the shift on duty still has to inspect this month, read-only. Leaves
+// the board once they're all done.
+const ExtinguishersPanel = ({ shift }) => {
+  const { data } = useExtinguishers()
+  const left = areasLeft(data?.res, shift)
+  if (!left.length) return null
+  return (
+    <Box
+      data-testid='display-extinguishers'
+      sx={{ ...panelSx, flexDirection: 'column' }}
+    >
+      <PanelTitle icon={<FireExtinguisher sx={{ fontSize: '1.1em' }} />}>
+        Fire Extinguishers
+      </PanelTitle>
+      <Typography
+        sx={{
+          color: MUTED,
+          fontSize: LABEL_FONT,
+          fontWeight: 700,
+          textAlign: 'center',
+        }}
+      >
+        <Box component='span' sx={{ color: SHIFT_HEX[shift] }}>
+          {shift} Shift
+        </Box>
+        {` · ${left.length} left for ${monthLabel(data.month)}`}
+      </Typography>
+      <Typography
+        sx={{
+          color: '#fff',
+          fontSize: VALUE_FONT,
+          fontWeight: 700,
+          lineHeight: 1.4,
+          textAlign: 'center',
+        }}
+      >
+        {left.map(a => a.name).join(' · ')}
+      </Typography>
+    </Box>
+  )
+}
+
+ExtinguishersPanel.propTypes = { shift: PropTypes.string }
+
 const WallDisplay = () => {
   useWakeLock()
   const navigate = useNavigate()
@@ -1658,8 +1705,9 @@ const WallDisplay = () => {
           shiftColor={shiftColor}
         />
       ) : (
-        // Dinner over Roads (when there's something to report) | AWS over
-        // Regulated Garbage, sized to their contents; any room left below
+        // Dinner over Roads (when there's something to report) and Fire
+        // Extinguishers (until this shift's are done) | AWS over Regulated
+        // Garbage, sized to their contents; any room left below
         // stays blank.
         <Box
           sx={{
@@ -1698,6 +1746,7 @@ const WallDisplay = () => {
               }
             />
             <RoadsPanel now={now} />
+            <ExtinguishersPanel shift={shift} />
           </Box>
           <Box
             sx={{
