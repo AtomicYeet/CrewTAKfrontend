@@ -1,6 +1,7 @@
 import {
   AcUnit,
   Air,
+  CarCrash,
   Cloud,
   Dehaze,
   DeleteSweep,
@@ -39,6 +40,8 @@ import { ACCENT, BRAND_BLUE } from './brand'
 import { useGarbage } from './garbageApi'
 import { garbageStatus, groupArrivals } from './garbageRules'
 import MoonPhase from './MoonPhase'
+import { eventLabel, eventRoad, roadsAge, roadsToShow } from './roadRules'
+import { useRoadAlerts } from './roadsApi'
 import { useShiftPicker } from './ShiftPicker'
 import { shiftAt, shiftBoundsAt, shiftDayAt } from './shifts'
 import {
@@ -1274,6 +1277,108 @@ const GarbagePanel = ({ bounds, now, shiftDay }) => {
 
 GarbagePanel.propTypes = AwsPanel.propTypes
 
+// WisDOT 511WI's own winter map colors, lightened for the dark board (their
+// "travel not advised" is black, so that one is red here).
+const WINTER_HEX = {
+  'completely covered': '#ff8ad8',
+  'partially covered': '#69b1ff',
+  'travel not advised': '#ff7875',
+}
+
+// Incidents, full closures and bad winter roads near the airport. Only on
+// the board when there's something to report. WisDOT's agreement: their
+// wording is shown word for word, with credit to them on the panel.
+const RoadsPanel = ({ now }) => {
+  const { data } = useRoadAlerts()
+  const show = roadsToShow(data)
+  if (!show) return null
+  const age = roadsAge(data, now)
+  const label = { fontSize: LABEL_FONT, fontWeight: 800 }
+  return (
+    <Box
+      data-testid='display-roads'
+      sx={{
+        ...panelSx,
+        borderColor: 'rgba(255,120,117,0.45)',
+        flexDirection: 'column',
+        gap: 0.75,
+      }}
+    >
+      <PanelTitle icon={<CarCrash sx={{ fontSize: '1.1em' }} />}>
+        Roads
+      </PanelTitle>
+      <Typography
+        data-testid='display-roads-credit'
+        sx={{
+          color: MUTED,
+          fontSize: 'clamp(0.65rem, 0.75vw, 0.85rem)',
+          mt: -0.75,
+          textAlign: 'center',
+        }}
+      >
+        Data: WisDOT / 511WI (511wi.gov). © Wisconsin Department of
+        Transportation.
+        {age != null && ` Checked ${age < 1 ? 'just now' : `${age} min ago`}.`}
+      </Typography>
+      {show.conditions.map(c => (
+        <Typography
+          key={c.condition}
+          data-testid='display-road-winter'
+          sx={{ color: '#fff', fontSize: VALUE_FONT, fontWeight: 700 }}
+        >
+          <Box
+            component='span'
+            sx={{
+              ...label,
+              color: WINTER_HEX[c.condition.toLowerCase()] || ACCENT,
+              mr: 1,
+            }}
+          >
+            {c.condition}
+          </Box>
+          {c.roads.join(', ')}
+        </Typography>
+      ))}
+      {show.events.map(e => (
+        <Box key={e.id} data-testid='display-road-event'>
+          <Typography sx={{ ...label, color: '#ff7875' }}>
+            {eventLabel(e)}
+            <Box component='span' sx={{ color: '#fff', mx: 1 }}>
+              {eventRoad(e)}
+            </Box>
+            <Box component='span' sx={{ color: MUTED, fontWeight: 600 }}>
+              {e.miles.toFixed(1)} mi
+            </Box>
+          </Typography>
+          <Typography
+            sx={{ color: '#fff', fontSize: LABEL_FONT, lineHeight: 1.3 }}
+          >
+            {e.description}
+          </Typography>
+        </Box>
+      ))}
+      {show.more > 0 && (
+        <Typography
+          data-testid='display-roads-more'
+          sx={{ color: MUTED, fontSize: LABEL_FONT, fontWeight: 700 }}
+        >
+          +{show.more} more on 511wi.gov
+        </Typography>
+      )}
+      {show.notice && (
+        <Typography
+          data-testid='display-roads-notice'
+          sx={{ ...label, color: ACCENT }}
+        >
+          {show.notice}
+        </Typography>
+      )}
+    </Box>
+  )
+}
+
+RoadsPanel.propTypes = { now: PropTypes.instanceOf(Date).isRequired }
+
 const WallDisplay = () => {
   useWakeLock()
   const navigate = useNavigate()
@@ -1553,8 +1658,9 @@ const WallDisplay = () => {
           shiftColor={shiftColor}
         />
       ) : (
-        // Dinner | AWS over Regulated Garbage, sized to their contents; any
-        // room left below stays blank.
+        // Dinner over Roads (when there's something to report) | AWS over
+        // Regulated Garbage, sized to their contents; any room left below
+        // stays blank.
         <Box
           sx={{
             alignContent: 'start',
@@ -1565,24 +1671,34 @@ const WallDisplay = () => {
             overflow: 'hidden',
           }}
         >
-          <DinnerPanel
-            membersById={membersById}
-            shiftDay={shiftDay}
-            slots={slots}
-            onCooks={day =>
-              openPicker({
-                hint: 'Tap everyone cooking. Pick as many as you need.',
-                prefix: dinnerPrefix(day),
-                title: `Day ${day} dinner`,
-              })
-            }
-            onNote={day =>
-              openNote({
-                slot: dinnerNoteSlot(day),
-                title: `Day ${day} dinner`,
-              })
-            }
-          />
+          <Box
+            sx={{
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 'clamp(10px, 1.2vw, 20px)',
+              minWidth: 0,
+            }}
+          >
+            <DinnerPanel
+              membersById={membersById}
+              shiftDay={shiftDay}
+              slots={slots}
+              onCooks={day =>
+                openPicker({
+                  hint: 'Tap everyone cooking. Pick as many as you need.',
+                  prefix: dinnerPrefix(day),
+                  title: `Day ${day} dinner`,
+                })
+              }
+              onNote={day =>
+                openNote({
+                  slot: dinnerNoteSlot(day),
+                  title: `Day ${day} dinner`,
+                })
+              }
+            />
+            <RoadsPanel now={now} />
+          </Box>
           <Box
             sx={{
               display: 'flex',

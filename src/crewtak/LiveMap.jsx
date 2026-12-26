@@ -165,7 +165,7 @@ const LiveMap = () => {
     if (isLoading) return 'Loading traffic cameras…'
     if (!data) return error?.message
     if (!data.configured)
-      return 'Traffic cameras aren’t set up yet. An admin needs to add the 511WI key (CREWTAK_511_KEY) to the CrewTAK container.'
+      return 'Traffic cameras aren’t set up yet. An admin can add the 511WI key in Settings → API Keys, with 511wi.gov as the domain.'
     if (!data.cameras.length)
       return `No traffic cameras within ${data.radiusMiles} miles of the airport`
     if (data.stale || error)
