@@ -28,7 +28,7 @@ import {
 import ConfirmDelete from './ConfirmDelete'
 
 // Settings → API Keys (/settings/api-keys): keys for outside services that
-// CrewTAK features will use. Crew admins and the original account only; the
+// CrewTAK features use (the Live Map cameras use the one for 511wi.gov). Crew admins and the original account only; the
 // server refuses anyone else. A saved key is never sent back, so the list
 // only shows its last four characters.
 // Backend: internal/crewtak/apikeys/apikeys.go.
@@ -52,6 +52,8 @@ const useChange = (fn, onDone) => {
     mutationFn: fn,
     onSuccess: list => {
       queryClient.setQueryData(QUERY_KEY, list)
+      // The Live Map's cameras depend on the 511wi.gov key.
+      queryClient.invalidateQueries({ queryKey: ['crewtakCameras'] })
       onDone?.()
     },
   })
@@ -173,7 +175,7 @@ const APIKeys = () => {
     <SettingsLayout title='API Keys'>
       <Typography level='body-md' sx={{ mb: 3, mt: -2 }}>
         Keys for outside services CrewTAK connects to. Only admins can see this
-        page.
+        page. The Live Map’s traffic cameras use the key for 511wi.gov.
       </Typography>
       {(error || remove.error) && (
         <Typography
